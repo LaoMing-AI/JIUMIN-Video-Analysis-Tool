@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -232,6 +233,76 @@ def run_non_interactive(api_key: str, quick: bool, openai_key: str = ""):
     ok(f"已写入 {SETTINGS_PATH}")
 
 
+# ─────────────────────────── 环境自检 (--check) ───────────────────────────
+
+def check_python() -> tuple[bool, str]:
+    v = sys.version_info
+    ok_ = v >= (3, 10)
+    return ok_, f"Python {v.major}.{v.minor}.{v.micro}" + ("" if ok_ else " (需要 3.10+)")
+
+
+def check_ffmpeg() -> tuple[bool, str]:
+    try:
+        from src.utils.ffmpeg import which_ffmpeg
+        ff = which_ffmpeg()
+    except Exception as e:
+        return False, str(e).split("\n")[0]
+
+    try:
+        out = subprocess.run(
+            [ff, "-version"],
+            capture_output=True, text=True, encoding="utf-8", timeout=5,
+        )
+        first_line = (out.stdout or out.stderr).splitlines()[0] if (out.stdout or out.stderr) else ff
+    except Exception as e:
+        return False, f"{ff} (failed to run: {e})"
+    return True, first_line
+
+
+def check_settings() -> tuple[bool, str]:
+    if not SETTINGS_PATH.exists():
+        return False, f"{SETTINGS_PATH.relative_to(BASE_DIR)} 不存在 (请运行 install 脚本或 setup_wizard)"
+    try:
+        s = json.load(open(SETTINGS_PATH, encoding="utf-8"))
+    except Exception as e:
+        return False, f"{SETTINGS_PATH.relative_to(BASE_DIR)} 解析失败: {e}"
+    key = s.get("dashscope_api_key", "")
+    if not key:
+        return False, f"{SETTINGS_PATH.relative_to(BASE_DIR)} 中没有 dashscope_api_key"
+    return True, f"dashscope_api_key 末尾: ...{key[-6:]}"
+
+
+def run_check() -> int:
+    """Environment health check. Returns 0 if all pass, else 1."""
+    C.enable_windows_vt()
+    head("═══════════════════════════════════════════════════════════")
+    head("  JIUMIN 环境自检")
+    head("═══════════════════════════════════════════════════════════")
+    print()
+
+    results = [
+        ("Python",        check_python()),
+        ("ffmpeg",        check_ffmpeg()),
+        ("settings.json", check_settings()),
+    ]
+
+    all_ok = True
+    for name, (is_ok, detail) in results:
+        if is_ok:
+            ok(f"{name:<14} OK   {detail}")
+        else:
+            err(f"{name:<14} FAIL {detail}")
+            all_ok = False
+
+    print()
+    if all_ok:
+        head("✅ 全部通过 — 可以启动 start_web.bat")
+        return 0
+    else:
+        head("❌ 有项目未通过 — 请按上面 FAIL 信息修复后再试")
+        return 1
+
+
 def main():
     ap = argparse.ArgumentParser(description="JIUMIN 配置向导")
     ap.add_argument("--non-interactive", action="store_true",
@@ -240,7 +311,12 @@ def main():
     ap.add_argument("--openai-key", default="", help="OpenAI API Key (非交互模式, 可选)")
     ap.add_argument("--quick", action="store_true",
                     help="使用推荐默认 (档位=standard)")
+    ap.add_argument("--check", action="store_true",
+                    help="只跑环境自检 (Python / ffmpeg / settings.json)")
     args = ap.parse_args()
+
+    if args.check:
+        sys.exit(run_check())
 
     if args.non_interactive:
         if not args.api_key:

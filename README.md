@@ -39,11 +39,12 @@ python cli.py your_video.mp4
 ### ✅ 方式 B：普通 Windows 用户（双击安装）
 
 1. 解压 ZIP
-2. 双击 `install.bat`（自动创建 venv + 装依赖 + 启动配置向导）
+2. 双击 `install.bat`（自动创建 venv + 装依赖 + 自动从 BtbN 下载 ffmpeg + 启动配置向导）
 3. 按提示填 API Key
 4. 双击 `start_web.bat`，浏览器自动打开 `http://127.0.0.1:8765`
 
 > `install.bat` 内置自检：Python / ffmpeg / venv / 依赖 / API Key 全部检查后才启动
+> ffmpeg 不在仓库里（单文件 100 MB 限制），第一次运行 install 脚本时会从 [BtbN/ffmpeg-builds](https://github.com/BtbN/ffmpeg-builds/releases/latest) 自动下载到 `ffmpeg_bin/`（~80 MB）
 
 ### ✅ 方式 C：Mac / Linux 用户
 
@@ -52,6 +53,8 @@ chmod +x install.sh start_web.sh
 bash install.sh --with-mcp
 bash start_web.sh
 ```
+
+> 同上，macOS / Linux 也会自动从 BtbN 下载对应平台的 ffmpeg 二进制
 
 ### ✅ 方式 D：Claude Desktop 用户（MCP 插件）
 
@@ -196,7 +199,9 @@ JIUMIN-Video Analysis Tool/
 ├── tool_schema.json          # Agent 调用规范
 ├── requirements.txt          # Python 依赖
 ├── .env.example              # 环境变量模板
-├── ffmpeg_bin/               # ffmpeg / ffprobe (bundled)
+├── ffmpeg_bin/               # ffmpeg / ffprobe (install 脚本自动下载, gitignored)
+├── scripts/
+│   └── install_ffmpeg.py     # 跨平台 ffmpeg 自动下载 (BtbN/ffmpeg-builds)
 ├── src/
 │   ├── backend/              # FastAPI 后端
 │   ├── pipeline/             # 视频处理 pipeline
@@ -233,7 +238,12 @@ python cli.py test.mp4 --log-format json --quiet
 A: 没装 Python，或装时没勾 "Add Python to PATH"。重装时务必勾选。
 
 **Q: 视频处理失败？**
-A: 检查 ffmpeg。本工具已 bundled `ffmpeg_bin/ffmpeg.exe` (Windows)，其他系统请安装到 PATH。
+A: 检查 ffmpeg。运行 `python setup_wizard.py --check` 看自检结果。ffmpeg 不在仓库里 — 第一次运行 `install.bat`/`install.sh` 会自动从 [BtbN/ffmpeg-builds](https://github.com/BtbN/ffmpeg-builds/releases/latest) 下载到 `ffmpeg_bin/`；如果下载失败（无网/被墙），脚本会提示手动安装并给出对应平台命令。
+
+**Q: install 时 ffmpeg 下载很慢 / 卡住？**
+A: BtbN 的 release 在 GitHub，全球 CDN，国内偶尔会慢。可以：
+1. 重跑 `install.bat` / `install.sh` (脚本会自动跳过已下载的部分)
+2. 或手动下载后放到 `ffmpeg_bin/`：Windows 把 `ffmpeg.exe` + `ffprobe.exe` 两个文件丢进去即可
 
 **Q: API Key 报 401？**
 A: 检查 `data/settings.json` 的 `dashscope_api_key` 是否正确；或到百炼控制台确认 key 未过期。

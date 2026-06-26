@@ -63,3 +63,6 @@ ffmpeg_bin/*.exe
 ffmpeg_bin/*.dll
 ffmpeg_bin/*.so
 ffmpeg_bin/*.dylib
+
+# Temp dirs created by scripts/install_ffmpeg.py
+.tmp_ffmpeg_dl*/

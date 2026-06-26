@@ -1,10 +1,16 @@
 """
 ffmpeg / ffprobe 封装: 元数据探测、抽帧、抽音轨
-依赖: 系统已安装 ffmpeg 并加入 PATH
+
+ffmpeg 查找顺序:
+  1. ./ffmpeg_bin/ffmpeg(.exe)   项目自带的二进制 (install 脚本自动下载)
+  2. 系统 PATH                   全局安装的 ffmpeg
+  3. 抛错, 提示运行 install 脚本
 """
 import json
+import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import List, Optional
 
@@ -13,15 +19,38 @@ from .logger import get_logger
 log = get_logger("ffmpeg")
 
 
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _bundled_ffmpeg_path() -> Path | None:
+    if sys.platform == "win32":
+        p = PROJECT_ROOT / "ffmpeg_bin" / "ffmpeg.exe"
+    else:
+        p = PROJECT_ROOT / "ffmpeg_bin" / "ffmpeg"
+    return p if p.is_file() and os.access(p, os.X_OK) else None
+
+
 def which_ffmpeg() -> str:
+    # 1. 项目自带的二进制 (install 脚本下载到 ffmpeg_bin/)
+    bundled = _bundled_ffmpeg_path()
+    if bundled:
+        return str(bundled)
+
+    # 2. 系统 PATH
     p = shutil.which("ffmpeg")
-    if not p:
-        raise EnvironmentError(
-            "未找到 ffmpeg, 请先安装并加入 PATH。\n"
-            "Windows: choco install ffmpeg  或  https://www.gyan.dev/ffmpeg/builds/\n"
-            "macOS:   brew install ffmpeg"
-        )
-    return p
+    if p:
+        return p
+
+    # 3. 都没找到 - 给出明确指引
+    raise EnvironmentError(
+        "未找到 ffmpeg。\n"
+        "解决方法 (任选其一):\n"
+        "  1) 重新运行 install.bat / install.sh (会自动从 BtbN 下载到 ffmpeg_bin/)\n"
+        "  2) 手动安装并加入 PATH: https://ffmpeg.org/download.html\n"
+        "     Windows:  winget install Gyan.FFmpeg    OR    choco install ffmpeg\n"
+        "     macOS:    brew install ffmpeg\n"
+        "     Linux:    apt install ffmpeg    /    dnf install ffmpeg    /    pacman -S ffmpeg"
+    )
 
 
 def probe(video_path: Path) -> dict:

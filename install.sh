@@ -38,12 +38,20 @@ fi
 echo "[1/4] Python: $($PYTHON --version) ($PYTHON)"
 
 # ── 检查 ffmpeg ──
-if command -v ffmpeg >/dev/null 2>&1; then
-    echo "[2/4] ffmpeg: $(ffmpeg -version 2>&1 | head -n1)"
+if [ -x "ffmpeg_bin/ffmpeg" ]; then
+    echo "[2/4] ffmpeg (bundled): $(./ffmpeg_bin/ffmpeg -version 2>&1 | head -n1)"
+elif command -v ffmpeg >/dev/null 2>&1; then
+    echo "[2/4] ffmpeg (system PATH): $(ffmpeg -version 2>&1 | head -n1)"
 else
-    echo "[2/4] [WARN] 未找到 ffmpeg, 视频处理可能失败"
-    echo "         macOS:  brew install ffmpeg"
-    echo "         Ubuntu: sudo apt install ffmpeg"
+    echo "[2/4] ffmpeg not found. Downloading from BtbN/ffmpeg-builds ..."
+    "$PYTHON" scripts/install_ffmpeg.py
+    if [ ! -x "ffmpeg_bin/ffmpeg" ]; then
+        echo "         [ERROR] ffmpeg 安装失败"
+        echo "         请手动安装: macOS brew install ffmpeg / Linux apt install ffmpeg"
+        echo "         或把 ffmpeg 二进制放到 ffmpeg_bin/"
+        exit 1
+    fi
+    echo "       ffmpeg 已装到 ffmpeg_bin/ffmpeg"
 fi
 
 # ── 创建 venv ──

@@ -31,14 +31,23 @@ echo.
 echo [2/5] Checking ffmpeg ...
 if exist "ffmpeg_bin\ffmpeg.exe" goto LBL_FFMPEG_OK
 where ffmpeg >NUL 2>NUL
-if errorlevel 1 goto LBL_NO_FFMPEG
+if not errorlevel 1 goto LBL_FFMPEG_SYS
+echo   ffmpeg not found. Downloading from BtbN/ffmpeg-builds ...
+python scripts\install_ffmpeg.py
+if not exist "ffmpeg_bin\ffmpeg.exe" goto LBL_NO_FFMPEG
+echo   ffmpeg installed: ffmpeg_bin\ffmpeg.exe
+goto LBL_FFMPEG_OK
+
+:LBL_FFMPEG_SYS
 echo   ffmpeg (system PATH): OK
 goto LBL_FFMPEG_OK
 
 :LBL_NO_FFMPEG
-echo   [WARN] ffmpeg not found. Video processing may fail.
-echo          Please put ffmpeg.exe in ffmpeg_bin\ or add to PATH.
-echo          Download: https://www.gyan.dev/ffmpeg/builds/
+echo   [ERROR] ffmpeg install failed.
+echo   Please install ffmpeg manually: https://ffmpeg.org/download.html
+echo   Or place ffmpeg.exe in ffmpeg_bin\
+pause
+exit /b 1
 echo.
 
 :LBL_FFMPEG_OK

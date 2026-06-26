@@ -38,12 +38,20 @@ REM --- Self-check 3: ffmpeg ---
 echo [Self-check] ffmpeg ...
 if exist "ffmpeg_bin\ffmpeg.exe" goto LBL_FFMPEG_OK
 where ffmpeg >NUL 2>NUL
-if errorlevel 1 goto LBL_NO_FFMPEG
+if not errorlevel 1 goto LBL_FFMPEG_SYS
+echo   not found. Downloading from BtbN ...
+python scripts\install_ffmpeg.py
+if not exist "ffmpeg_bin\ffmpeg.exe" goto LBL_NO_FFMPEG
+echo   OK (downloaded to ffmpeg_bin\)
+goto LBL_FFMPEG_OK
+
+:LBL_FFMPEG_SYS
 echo   OK (system PATH)
 goto LBL_FFMPEG_OK
 
 :LBL_NO_FFMPEG
-echo   [WARN] ffmpeg not found. Video processing may fail.
+echo   [ERROR] ffmpeg download failed. Please run install.bat or place
+echo   ffmpeg.exe manually in ffmpeg_bin\
 
 :LBL_FFMPEG_OK
 
