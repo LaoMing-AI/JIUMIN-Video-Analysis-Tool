@@ -1,0 +1,2452 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>JIUMIN · 提示词复刻拆解</title>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+  :root {
+    --brand-purple: oklch(0.74 0.17 3);
+    --brand-cyan: oklch(0.71 0.17 294);
+    --bg: oklch(0.985 0 0);
+    --fg: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --card-2: oklch(0.97 0 0);
+    --accent: oklch(0.71 0.17 294);
+    --accent-2: oklch(0.74 0.17 3);
+    --border: oklch(0.922 0 0);
+    --muted: oklch(0.556 0 0);
+    --success: oklch(0.65 0.2 145);
+    --error: oklch(0.577 0.245 27.325);
+    --warning: oklch(0.75 0.18 70);
+    --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 4px 12px rgba(0,0,0,0.04);
+    --radius: 0.625rem;
+  }
+  [data-theme="dark"] {
+    --brand-purple: oklch(0.74 0.17 3);
+    --brand-cyan: oklch(0.71 0.17 294);
+    --bg: oklch(0.145 0 0);
+    --fg: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-2: oklch(0.26 0 0);
+    --accent: oklch(0.74 0.17 3);
+    --accent-2: oklch(0.71 0.17 294);
+    --border: oklch(0.3 0 0);
+    --muted: oklch(0.65 0 0);
+    --success: oklch(0.65 0.2 145);
+    --error: oklch(0.577 0.245 27.325);
+    --warning: oklch(0.75 0.18 70);
+    --shadow: 0 1px 3px rgba(0,0,0,0.3), 0 4px 16px rgba(0,0,0,0.2);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--fg);
+    min-height: 100vh;
+    line-height: 1.6;
+    transition: background 0.2s, color 0.2s;
+  }
+  .app { max-width: 1200px; margin: 0 auto; padding: 24px 20px; }
+  header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding-bottom: 20px; border-bottom: 1px solid var(--border);
+    margin-bottom: 28px;
+  }
+  .logo { font-size: 20px; font-weight: 700; letter-spacing: -0.5px; }
+  .logo span {
+    background: linear-gradient(to right in oklch, var(--brand-purple), var(--brand-cyan));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .header-actions { display: flex; gap: 8px; align-items: center; }
+  .btn {
+    padding: 8px 16px; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--card); color: var(--fg); cursor: pointer;
+    font-size: 14px; transition: all 0.2s;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-primary {
+    background: linear-gradient(to right in oklch, var(--brand-purple), var(--brand-cyan));
+    color: oklch(0.985 0 0);
+    border: none; padding: 12px 28px;
+    font-size: 15px; font-weight: 600; border-radius: 10px;
+    box-shadow: 0 2px 8px color-mix(in oklch, var(--brand-purple) 30%, transparent);
+  }
+  .btn-primary:hover {
+    transform: translateY(-1px);
+    color: oklch(0.985 0 0);
+    box-shadow: 0 4px 14px color-mix(in oklch, var(--brand-purple) 40%, transparent);
+  }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+  .btn-download {
+    background: var(--card-2); border: 1px solid var(--border);
+    padding: 9px 18px; font-size: 13px; font-weight: 500; border-radius: 10px;
+  }
+  .btn-download:hover { border-color: var(--accent); color: var(--accent); }
+  .tag-creative { background: color-mix(in oklch, var(--brand-purple) 20%, transparent); color: var(--brand-purple); }
+  .tag-factual { background: color-mix(in oklch, var(--brand-cyan) 20%, transparent); color: var(--brand-cyan); }
+
+  .steps { display: flex; justify-content: center; gap: 32px; margin-bottom: 32px; }
+  .step { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
+  .step.active { color: var(--accent); font-weight: 600; }
+  .step.done { color: var(--success); }
+  .step-num {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: var(--card-2); border: 2px solid var(--border);
+    display: flex; align-items: center; justify-content: center; font-size: 13px;
+    font-weight: 600;
+  }
+  .step.active .step-num { border-color: var(--accent); background: var(--accent); color: white; }
+  .step.done .step-num { border-color: var(--success); background: var(--success); color: white; }
+
+  /* Upload Page */
+  .upload-area {
+    border: 2px dashed var(--border); border-radius: var(--radius);
+    padding: 60px 40px; text-align: center; background: var(--card);
+    transition: all 0.3s; cursor: pointer;
+  }
+  .upload-area.dragover { border-color: var(--accent); background: var(--card-2); }
+  .upload-icon { font-size: 48px; margin-bottom: 12px; }
+  .upload-hint { color: var(--muted); font-size: 14px; margin-top: 8px; }
+  .file-info {
+    margin-top: 20px; padding: 16px 20px; background: var(--card-2);
+    border-radius: 10px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .file-name { font-weight: 600; }
+  .file-meta { color: var(--muted); font-size: 13px; margin-top: 4px; }
+
+  .options-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 24px;
+  }
+  .option-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px;
+  }
+  .option-label { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+  .quality-group { display: flex; gap: 8px; }
+  .quality-btn {
+    flex: 1; padding: 10px; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--card-2); cursor: pointer; font-size: 13px; text-align: center;
+    transition: all 0.2s;
+  }
+  .quality-btn.active { border-color: var(--accent); background: var(--accent); color: white; }
+  .first-n { display: flex; align-items: center; gap: 10px; }
+  .first-n input[type="number"] {
+    width: 70px; padding: 8px; border: 1px solid var(--border);
+    border-radius: 6px; background: var(--card-2); color: var(--fg); font-size: 14px;
+  }
+  .first-n label { font-size: 13px; color: var(--muted); }
+
+  .estimate-card {
+    margin-top: 20px; padding: 16px 20px; background: var(--card-2);
+    border-radius: 10px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .estimate-label { color: var(--muted); font-size: 13px; }
+  .estimate-value { font-size: 18px; font-weight: 700; color: var(--accent); }
+
+  .start-btn-wrap { margin-top: 28px; text-align: center; }
+
+  /* Progress Page */
+  .progress-page { max-width: 640px; margin: 0 auto; }
+  .progress-header { margin-bottom: 20px; }
+  .progress-title { font-size: 18px; font-weight: 600; }
+  .progress-time { color: var(--muted); font-size: 13px; margin-top: 4px; }
+
+  .progress-bar-wrap {
+    height: 8px; background: var(--card-2); border-radius: 4px; overflow: hidden;
+    margin: 20px 0;
+  }
+  .progress-bar {
+    height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    transition: width 0.3s ease; border-radius: 4px;
+  }
+
+  .current-tool-card {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 16px 20px;
+    background: linear-gradient(135deg, var(--card) 0%, var(--card-2) 100%);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin: 20px 0 24px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    position: relative;
+    overflow: hidden;
+  }
+  /* AI 思考光效背景 */
+  .current-tool-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: linear-gradient(90deg, 
+      transparent 0%, 
+      color-mix(in oklch, var(--accent) 15%, transparent) 50%, 
+      transparent 100%);
+    background-size: 200% 100%;
+    animation: ai-thinking 2s ease-in-out infinite;
+    pointer-events: none;
+  }
+  @keyframes ai-thinking {
+    0%, 100% { background-position: 200% 0; opacity: 0.5; }
+    50% { background-position: -200% 0; opacity: 1; }
+  }
+  /* 思考光点 */
+  .thinking-dots::after {
+    content: '...';
+    animation: dots-pulse 1.5s infinite;
+  }
+  @keyframes dots-pulse {
+    0%, 20% { content: '.'; }
+    40% { content: '..'; }
+    60%, 100% { content: '...'; }
+  }
+  .current-tool-left { display: flex; align-items: center; gap: 14px; position: relative; z-index: 1; }
+  .current-tool-icon {
+    width: 52px; height: 52px;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, color-mix(in oklch, var(--accent) 15%, transparent), color-mix(in oklch, var(--accent-2) 15%, transparent));
+    border: 1px solid color-mix(in oklch, var(--accent) 30%, transparent);
+    border-radius: 12px;
+    font-size: 28px;
+    line-height: 1;
+    animation: icon-bounce 2.5s ease-in-out infinite, icon-glow 2s ease-in-out infinite;
+    box-shadow: 0 4px 16px color-mix(in oklch, var(--accent) 30%, transparent);
+    flex-shrink: 0;
+    transition: transform 0.3s;
+  }
+  @keyframes icon-bounce {
+    0%, 100% { transform: scale(1) rotate(0deg); }
+    25% { transform: scale(1.1) rotate(-3deg); }
+    75% { transform: scale(1.1) rotate(3deg); }
+  }
+  @keyframes icon-glow {
+    0%, 100% { box-shadow: 0 4px 16px color-mix(in oklch, var(--accent) 30%, transparent); }
+    50% { box-shadow: 0 4px 28px color-mix(in oklch, var(--accent) 60%, transparent); }
+  }
+  .stage-icon-active {
+    display: inline-block;
+    animation: stage-pulse 1.2s ease-in-out infinite;
+    filter: drop-shadow(0 0 6px color-mix(in oklch, var(--accent) 60%, transparent));
+  }
+  @keyframes stage-pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.25); }
+  }
+  .current-tool-name { font-size: 15px; font-weight: 600; }
+  .current-tool-desc { font-size: 12px; color: var(--muted); margin-top: 2px; max-width: 380px; }
+  .current-tool-right { display: flex; align-items: center; gap: 8px; position: relative; z-index: 1; }
+  /* 进度条内的脉冲动画 */
+  .progress-pulse {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 8px; height: 8px;
+    background: white;
+    border-radius: 50%;
+    animation: pulse-move 1s ease-in-out infinite;
+    box-shadow: 0 0 10px rgba(255,255,255,0.8);
+  }
+  @keyframes pulse-move {
+    0% { left: 10%; opacity: 0; }
+    20% { opacity: 1; }
+    80% { opacity: 1; }
+    100% { left: 90%; opacity: 0; }
+  }
+
+  .stages { display: flex; flex-direction: column; gap: 10px; margin: 24px 0; }
+  .stage {
+    display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+    background: var(--card); border-radius: 8px; border: 1px solid var(--border);
+    font-size: 14px;
+  }
+  .stage-icon { width: 20px; text-align: center; font-size: 14px; }
+  .stage.done .stage-icon { color: var(--success); }
+  .stage.active { border-color: var(--accent); background: var(--card-2); }
+  .stage.active .stage-icon { color: var(--accent); }
+
+  .log-panel {
+    background: var(--card-2); border-radius: 8px; padding: 12px 16px;
+    max-height: 200px; overflow-y: auto; font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-size: 12px; color: var(--muted);
+  }
+  .log-line { padding: 2px 0; }
+  .log-time { color: var(--accent); margin-right: 8px; }
+
+  /* Report Page */
+  .report-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 20px;
+  }
+  .report-title { font-size: 22px; font-weight: 700; }
+  .report-meta { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .report-actions { display: flex; gap: 8px; }
+
+  .report-container {
+    max-width: 760px; margin: 0 auto;
+    background: var(--card); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 40px 56px;
+    border: 1px solid var(--border);
+  }
+  .report-container h1 {
+    font-size: 26px; font-weight: 700; margin-bottom: 20px;
+    padding-bottom: 12px; border-bottom: 2px solid var(--accent);
+  }
+  .report-container h2 {
+    font-size: 20px; font-weight: 700; margin: 28px 0 14px; color: var(--fg);
+  }
+  .report-container h3 {
+    font-size: 16px; font-weight: 600; margin: 18px 0 10px;
+  }
+  .report-container p { margin: 8px 0; line-height: 1.7; }
+  .report-container ul, .report-container ol { margin: 10px 0 10px 24px; }
+  .report-container li { margin: 4px 0; }
+  .report-container table {
+    width: 100%; border-collapse: collapse; margin: 12px 0;
+    font-size: 14px;
+  }
+  .report-container th, .report-container td {
+    padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border);
+  }
+  .report-container th { background: var(--card-2); font-weight: 600; }
+  .report-container tr:nth-child(even) td { background: var(--card-2); }
+  .report-container hr { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+  .report-container strong { font-weight: 600; }
+
+  .score-big {
+    font-size: 48px; font-weight: 800;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .score-bar {
+    height: 8px; background: var(--border); border-radius: 4px;
+    margin: 4px 0 8px; overflow: hidden;
+  }
+  .score-bar-fill {
+    height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    border-radius: 4px; transition: width 0.6s ease;
+  }
+
+  /* Prompt section */
+  .prompt-section { margin-top: 32px; padding-top: 24px; border-top: 2px solid var(--accent); }
+  .prompt-box {
+    background: var(--card-2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px; margin: 12px 0;
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-size: 13px; line-height: 1.6; white-space: pre-wrap;
+    max-height: 400px; overflow-y: auto;
+  }
+  .prompt-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 8px;
+  }
+  .copy-btn {
+    padding: 4px 12px; font-size: 12px; border: 1px solid var(--border);
+    border-radius: 6px; background: var(--card); color: var(--fg); cursor: pointer;
+  }
+  .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* History panel action buttons */
+  .history-actions { position: absolute; top: 100%; right: 0; margin-top: 8px; width: 440px; max-height: 560px; overflow-y: auto; background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 40px rgba(0,0,0,0.25); z-index: 200; }
+  .hdr-row { display: flex; gap: 6px; align-items: center; }
+  .hdr-input { background: var(--card-2); border: 1px solid var(--border); border-radius: 6px; color: var(--fg); padding: 4px 6px; font-size: 11px; }
+  .hdr-btn { background: none; border: 1px solid var(--border); border-radius: 6px; padding: 2px 8px; font-size: 11px; color: var(--muted); cursor: pointer; }
+  .hdr-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .hdr-btn-danger { border-color: #ef4444; color: #ef4444; }
+  .hdr-btn-danger:hover { background: #ef4444; color: #fff; }
+  .hist-item { display: flex; gap: 6px; align-items: center; padding: 8px 10px; border-radius: 8px; margin: 1px 0; transition: background 0.12s; }
+  .hist-item:hover { background: var(--card-2); }
+  .hist-item.selected { background: color-mix(in oklch, var(--accent) 10%, transparent); }
+  .hist-icon-btn { background: none; border: none; color: var(--muted); cursor: pointer; padding: 2px 3px; line-height: 1; }
+  .hist-icon-btn:hover { color: var(--accent); }
+  .hist-icon-btn-danger:hover { color: #ef4444; }
+
+  .shot-prompt { margin: 16px 0; padding: 12px; background: var(--card-2); border-radius: 8px; }
+  .shot-prompt-title { font-weight: 600; font-size: 14px; margin-bottom: 6px; color: var(--accent); }
+  .shot-prompt-text {
+    font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 12px;
+    white-space: pre-wrap; line-height: 1.5;
+  }
+
+  /* Copywriting section */
+  .copywriting-section h2 { margin-bottom: 12px; }
+  .copywriting-section h3 { margin: 20px 0 12px; font-size: 15px; }
+  .copy-sub { margin-bottom: 8px; }
+  .copy-sub-title { font-size: 16px; font-weight: 600; margin-bottom: 8px; }
+  .ocr-shot-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 16px; margin: 10px 0;
+  }
+  .ocr-shot-header {
+    display: flex; align-items: center; gap: 12px;
+    margin-bottom: 8px; font-size: 14px; font-weight: 600;
+  }
+  .ocr-shot-text {
+    font-size: 14px; line-height: 1.7; white-space: pre-wrap;
+    color: var(--fg);
+  }
+  .transcript-box {
+    background: var(--card-2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px; margin: 12px 0;
+  }
+  .transcript-text {
+    font-size: 15px; line-height: 1.8; white-space: pre-wrap;
+    color: var(--fg);
+  }
+
+  .quality-review { margin-top: 24px; padding: 20px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+  .review-item { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--border); align-items: center; }
+  .review-item:last-child { border-bottom: none; }
+  .review-pass { color: var(--success); }
+  .review-fail { color: var(--error); }
+  .review-item-left { flex: 1; }
+  .review-item-bar {
+    height: 6px; background: var(--border); border-radius: 3px;
+    margin-top: 8px; overflow: hidden;
+  }
+  .review-item-bar-fill {
+    height: 100%; border-radius: 3px; transition: width 0.6s ease;
+  }
+  .review-item-bar-fill.good { background: var(--success); }
+  .review-item-bar-fill.warn { background: var(--warning); }
+  .review-item-bar-fill.bad { background: var(--error); }
+
+  .section-tabs {
+    display: flex; gap: 4px; margin: 20px 0 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .tab-btn {
+    padding: 10px 20px; font-size: 14px; cursor: pointer;
+    background: transparent; border: none; color: var(--muted);
+    border-bottom: 2px solid transparent; margin-bottom: -1px;
+    transition: all 0.2s;
+  }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  .tab-btn:hover { color: var(--fg); }
+
+  .spinner {
+    display: inline-block; width: 14px; height: 14px;
+    border: 2px solid var(--border); border-top-color: var(--accent);
+    border-radius: 50%; animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(1.4); } }
+
+  @media (max-width: 768px) {
+    .report-container { padding: 24px 20px; }
+    .options-grid { grid-template-columns: 1fr; }
+  }
+
+  /* Settings Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100; padding: 20px;
+  }
+  .modal {
+    background: var(--card); border-radius: 16px;
+    width: 100%; max-width: 560px; max-height: 90vh;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    border: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  .modal-header {
+    padding: 20px 24px; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .modal-title { font-size: 18px; font-weight: 700; }
+  .modal-close {
+    width: 32px; height: 32px; border-radius: 8px;
+    border: none; background: var(--card-2); cursor: pointer;
+    color: var(--fg); font-size: 16px;
+  }
+  .modal-close:hover { background: var(--border); }
+  .modal-body { padding: 20px 24px; overflow-y: auto; flex: 1; }
+  .modal-footer {
+    padding: 16px 24px; border-top: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .form-group { margin-bottom: 16px; }
+  .form-label {
+    display: block; font-size: 13px; font-weight: 500;
+    color: var(--muted); margin-bottom: 6px;
+  }
+  .form-input {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+    border-radius: 8px; background: var(--card-2); color: var(--fg);
+    font-size: 14px; font-family: inherit;
+  }
+  .form-input:focus { outline: none; border-color: var(--accent); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .form-select {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+    border-radius: 8px; background: var(--card-2); color: var(--fg);
+    font-size: 14px; cursor: pointer;
+  }
+  .form-hint {
+    font-size: 12px; color: var(--muted); margin-top: 4px;
+  }
+  .status-pill {
+    display: inline-block; padding: 2px 10px; border-radius: 12px;
+    font-size: 12px; font-weight: 500;
+  }
+  .status-pill.ok { background: rgba(16,185,129,0.15); color: var(--success); }
+  .status-pill.warn { background: rgba(245,158,11,0.15); color: var(--warning); }
+  .status-pill.err { background: rgba(244,63,94,0.15); color: var(--error); }
+
+  .first-run-banner {
+    background: linear-gradient(135deg, rgba(99,102,241,0.1), rgba(139,92,246,0.1));
+    border: 1px solid var(--accent); border-radius: 12px;
+    padding: 20px 24px; margin-bottom: 24px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .first-run-title { font-weight: 600; font-size: 15px; margin-bottom: 4px; }
+  .first-run-desc { color: var(--muted); font-size: 13px; }
+
+  /* 分组卡片 - 借鉴MPT的分组容器 */
+  .card-group {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px 20px; margin-bottom: 16px;
+  }
+  .card-group-title {
+    font-size: 13px; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.5px;
+    margin-bottom: 12px;
+  }
+  .card-group-body { display: flex; flex-direction: column; gap: 12px; }
+  .card-group-body .form-group { margin-bottom: 0; }
+
+  /* 折叠面板 */
+  .collapsible {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; margin-bottom: 16px; overflow: hidden;
+  }
+  .collapsible-header {
+    padding: 14px 20px; cursor: pointer;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 14px; font-weight: 500;
+    background: var(--card-2);
+    transition: background 0.2s;
+  }
+  .collapsible-header:hover { background: var(--border); }
+  .collapsible-icon { transition: transform 0.2s; font-size: 12px; }
+  .collapsible.open .collapsible-icon { transform: rotate(180deg); }
+  .collapsible-body {
+    padding: 0 20px; max-height: 0; overflow: hidden;
+    transition: max-height 0.3s ease, padding 0.3s ease;
+  }
+  .collapsible.open .collapsible-body {
+    padding: 16px 20px; max-height: 2000px;
+  }
+
+  /* 流光进度条 - 游戏级加载效果 */
+  .progress-bar-shimmer {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--accent));
+    background-size: 200% 100%;
+    animation: shimmer 1.5s ease-in-out infinite;
+    border-radius: 4px;
+  }
+  @keyframes shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+
+  /* 发光效果叠加层 */
+  .progress-bar-glow {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+    animation: glow-sweep 2s ease-in-out infinite;
+    border-radius: 4px;
+  }
+  @keyframes glow-sweep {
+    0% { transform: translateX(-100%); opacity: 0.5; }
+    50% { opacity: 1; }
+    100% { transform: translateX(200%); opacity: 0.5; }
+  }
+
+  /* 粒子点缀效果 */
+  .progress-particles {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+  .progress-particles::before {
+    content: '';
+    position: absolute;
+    width: 4px; height: 4px;
+    background: white;
+    border-radius: 50%;
+    top: 50%; left: -4px;
+    transform: translateY(-50%);
+    animation: particle-move 1.5s linear infinite;
+    box-shadow: 0 0 6px rgba(255,255,255,0.8);
+  }
+  @keyframes particle-move {
+    0% { left: -4px; opacity: 1; }
+    100% { left: calc(100% + 4px); opacity: 0; }
+  }
+
+  /* 进度页背景粒子 */
+  .progress-bg {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    pointer-events: none;
+    z-index: -1;
+    overflow: hidden;
+  }
+  .progress-bg::before {
+    content: '';
+    position: absolute;
+    width: 300px; height: 300px;
+    background: radial-gradient(circle, color-mix(in oklch, var(--accent) 8%, transparent), transparent);
+    top: 20%; left: 10%;
+    animation: float-bg 8s ease-in-out infinite;
+  }
+  .progress-bg::after {
+    content: '';
+    position: absolute;
+    width: 200px; height: 200px;
+    background: radial-gradient(circle, color-mix(in oklch, var(--accent-2) 6%, transparent), transparent);
+    bottom: 20%; right: 15%;
+    animation: float-bg 10s ease-in-out infinite reverse;
+  }
+  @keyframes float-bg {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    33% { transform: translate(30px, -20px) scale(1.05); }
+    66% { transform: translate(-20px, 15px) scale(0.95); }
+  }
+
+</style>
+</head>
+<body>
+<div class="app" x-data="app()" x-init="init()" @keydown.escape.window="renameItem=null; showHistory = false; showSettings = false; showDownloadMenu = false">
+
+  <header>
+    <div class="logo"><span>JIUMIN</span> · 提示词复刻拆解</div>
+    <nav class="nav" style="display: flex; align-items: center; gap: 4px;">
+      <!-- History Dropdown -->
+      <div style="position: relative;">
+        <button class="btn" @click="toggleHistory"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> 历史</button>
+         <div x-show="showHistory" x-transition.opacity @click.outside="closeHistory"
+             style="position: absolute; top: 100%; right: 0; margin-top: 8px; width: 520px; max-height: 620px; overflow-y: auto; background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 16px 48px rgba(0,0,0,0.3); z-index: 200;">
+
+          <!-- Date filter bar -->
+          <div style="padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; gap: 10px; align-items: center;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" style="flex-shrink:0; opacity:0.8;"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <input type="date" x-model="historyDateFrom" @change="loadHistoryList()"
+                   style="background: var(--card-2); border: 1px solid var(--border); border-radius: 8px; color: var(--fg); padding: 6px 10px; font-size: 13px; width: 138px;" />
+            <span style="font-size: 13px; color: var(--muted); font-weight: 300;">至</span>
+            <input type="date" x-model="historyDateTo" @change="loadHistoryList()"
+                   style="background: var(--card-2); border: 1px solid var(--border); border-radius: 8px; color: var(--fg); padding: 6px 10px; font-size: 13px; width: 138px;" />
+            <button @click="historyDateFrom=''; historyDateTo=''; loadHistoryList()" style="background:none; border:1px solid var(--border); border-radius:8px; padding:4px 12px; font-size:12px; color:var(--muted); cursor:pointer; margin-left:auto; white-space:nowrap;">清除筛选</button>
+            <span style="font-size:12px; color:var(--muted); white-space:nowrap;" x-text="filteredHistoryCount + ' 条记录'"></span>
+          </div>
+
+          <!-- Batch action bar -->
+          <div x-show="selectedIds.length > 0" style="padding: 10px 18px; border-bottom: 1px solid var(--border); display: flex; gap: 8px; align-items: center; background: color-mix(in oklch, var(--accent) 6%, transparent); font-size: 13px;">
+            <span style="color:var(--accent); font-weight:500;" x-text="'已选 ' + selectedIds.length + ' 条'"></span>
+            <button @click="batchDeleteSelected()" class="hdr-btn" style="border-color:#ef4444; color:#ef4444;">批量删除</button>
+            <button @click="selectedIds=[]; selectAll=false" class="hdr-btn" style="margin-left:auto;">取消选择</button>
+          </div>
+
+          <!-- Header with select-all -->
+          <div style="padding: 10px 18px; display: flex; gap: 10px; align-items: center; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--border);">
+            <input type="checkbox" x-model="selectAll" @change="toggleSelectAll()"
+                   style="accent-color: var(--accent); width:15px; height:15px; cursor:pointer;" />
+            <span style="margin-right: auto;">全选</span>
+          </div>
+
+          <div style="padding: 8px;">
+            <template x-for="item in filteredHistory" :key="item.id">
+              <div style="display: flex; gap: 12px; align-items: center; padding: 11px 14px; border-radius: 10px; margin: 2px 4px; transition: background 0.15s; cursor:pointer;"
+                   :style="selectedIds.includes(item.id) ? 'background: color-mix(in oklch, var(--accent) 12%, transparent);' : ''"
+                   @mouseenter="!selectedIds.includes(item.id) && ($el.style.background='var(--card-2)')"
+                   @mouseleave="!selectedIds.includes(item.id) && ($el.style.background='transparent')"
+                   @click="loadHistory(item)">
+                <!-- checkbox -->
+                <input type="checkbox" :value="item.id" x-model="selectedIds"
+                       style="accent-color: var(--accent); width:15px; height:15px; cursor:pointer; flex-shrink:0;" @click.stop />
+
+                <!-- main info (inline: name + dot + time) -->
+                <div style="flex:1; min-width:0;">
+                  <div style="font-size:13px; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" x-text="item.video_name || '未命名'"></div>
+                  <div style="display:flex; align-items:center; gap:6px; margin-top:3px; font-size:11px; color:var(--muted);">
+                    <span :style="'width:6px; height:6px; border-radius:50%; flex-shrink:0; background:' + (item.status === 'done' ? 'var(--success)' : (item.status === 'error' ? '#ef4444' : 'var(--accent)')) + '; ' + (item.status === 'running' ? 'animation: pulse 1.2s ease-in-out infinite;' : '')"></span>
+                    <span x-text="formatHistoryTime(item.created_at)"></span>
+                    <span style="opacity:0.5;">·</span>
+                    <span :style="'color:' + (item.status === 'done' ? 'var(--success)' : (item.status === 'error' ? '#ef4444' : 'var(--accent)')) + ';'"
+                          x-text="item.status === 'done' ? '完成' : (item.status === 'error' ? '失败' : '分析中')"></span>
+                    <template x-if="item.status === 'running' && item.current_stage">
+                      <span style="color:var(--muted); opacity:0.7;" x-text="' · ' + stageLabel(item.current_stage)"></span>
+                    </template>
+                  </div>
+                  <!-- 进度条 (仅 running 时显示) -->
+                  <div x-show="item.status === 'running'" style="margin-top:6px; height:3px; background:var(--card-2); border-radius:2px; overflow:hidden;">
+                    <div :style="'height:100%; width:' + Math.round((item.progress || 0) * 100) + '%; background:var(--accent); transition:width 0.3s;'"></div>
+                  </div>
+                </div>
+
+                <!-- action buttons -->
+                <button @click.stop="startRename(item)" title="重命名" class="hist-icon-btn">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                </button>
+                <button @click.stop="deleteHistory(item)" title="删除" class="hist-icon-btn hist-icon-btn-danger">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                </button>
+              </div>
+            </template>
+            <div x-show="filteredHistory.length === 0" style="text-align: center; padding: 48px 0; color: var(--muted); font-size: 13px;">
+              暂无历史记录
+            </div>
+          </div>
+        </div>
+      </div>
+      <button class="btn" @click="showSettings = true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> 设置</button>
+      <button class="btn" @click="toggleTheme" style="min-width:36px;text-align:center;padding:8px 10px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <div class="steps">
+    <div class="step" :class="{ active: step === 1, done: step > 1 }">
+      <div class="step-num" x-text="step > 1 ? '✓' : '1'">1</div>
+      <span>上传视频</span>
+    </div>
+    <div class="step" :class="{ active: step === 2, done: step > 2 }">
+      <div class="step-num" x-text="step > 2 ? '✓' : '2'">2</div>
+      <span>分析中</span>
+    </div>
+    <div class="step" :class="{ active: step === 3, done: step >= 3 }">
+      <div class="step-num" x-text="step >= 3 ? '✓' : '3'">3</div>
+      <span>报告</span>
+    </div>
+  </div>
+
+  <!-- ========== Step 1: Upload ========== -->
+  <div x-show="step === 1" x-transition>
+    <!-- 首次运行横幅: 未配置 API Key 时显示, 引导用户去设置 -->
+    <div class="first-run-banner" x-show="!hasCloudKeys && !firstRunDismissed" x-transition>
+      <div>
+        <div class="first-run-title">👋 欢迎使用 JIUMIN 视频拆解工具</div>
+        <div class="first-run-desc">首次使用请先配置通义千问 API Key（阿里云百炼）即可开始分析视频</div>
+      </div>
+      <div style="display: flex; gap: 8px; flex-shrink: 0;">
+        <button class="btn btn-primary" @click="openSettingsForSetup()">立即配置 API Key</button>
+        <button class="btn" @click="firstRunDismissed = true; localStorage.setItem('trea_first_run_dismissed', '1');">稍后</button>
+      </div>
+    </div>
+
+    <div class="upload-area"
+         :class="{ dragover: isDragover }"
+         @dragover.prevent="isDragover = true"
+         @dragleave="isDragover = false"
+         @drop.prevent="handleDrop"
+         @click="$refs.fileInput.click()">
+      <div class="upload-icon"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+      <div style="font-size: 18px; font-weight: 600;">把视频拖到这里，或点击选择文件</div>
+      <div class="upload-hint">支持 mp4 / mov / webm · 最长 10 分钟 · 最大 2GB</div>
+      <input type="file" accept="video/*" hidden x-ref="fileInput" @change="handleFileSelect" />
+    </div>
+
+    <template x-if="videoInfo">
+      <div class="file-info">
+        <div>
+          <div class="file-name" x-text="videoInfo.filename"></div>
+          <div class="file-meta">
+            <span x-text="formatDuration(videoInfo.meta.duration)"></span> ·
+            <span x-text="videoInfo.meta.resolution"></span> ·
+            <span x-text="videoInfo.meta.size_mb + ' MB'"></span>
+          </div>
+        </div>
+        <button class="btn" @click="clearFile">× 清除</button>
+      </div>
+    </template>
+
+    <div class="options-grid" x-show="videoInfo" x-transition>
+      <div class="option-card">
+        <div class="option-label">分析档位</div>
+        <div class="quality-group">
+          <div class="quality-btn" :class="{ active: quality === 'economy' }" @click="setQuality('economy')">经济</div>
+          <div class="quality-btn" :class="{ active: quality === 'standard' }" @click="setQuality('standard')">标准</div>
+          <div class="quality-btn" :class="{ active: quality === 'quality' }" @click="setQuality('quality')">高质量</div>
+        </div>
+      </div>
+      <div class="option-card">
+        <div class="option-label">只看开头</div>
+        <div class="first-n">
+          <input type="number" min="0" max="600" x-model.number="firstN" @input.debounce.400ms="recalcEstimate()"
+                 placeholder="0 = 全片" />
+          <label x-text="firstN > 0 ? '秒' : (videoInfo ? '默认全片 ' + formatDuration(videoInfo.meta.duration) : '秒')">秒</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="estimate-card" x-show="videoInfo" x-transition>
+      <div>
+        <div class="estimate-label">预估</div>
+        <div style="font-size: 13px; color: var(--muted); margin-top: 2px;">
+          <span x-text="estimate.estimated_frames">--</span> 帧 ·
+          约 <span class="estimate-value" x-text="formatCost(estimate.estimated_cost_yuan)">¥--</span>
+        </div>
+        <div x-show="estimate.pricing" style="font-size: 11px; color: var(--muted); margin-top: 4px; opacity: 0.7;"
+             x-text="estimate.pricing ? (estimate.pricing.vl_model + ' · ' + estimate.pricing.llm_model) : ''"></div>
+      </div>
+    </div>
+
+    <div class="start-btn-wrap" x-show="videoInfo">
+      <button class="btn btn-primary" @click="startAnalysis" :disabled="analyzing || !videoInfo">
+        <span x-show="analyzing" class="spinner" style="margin-right: 8px;"></span>
+        <span x-text="analyzing ? '准备中...' : '开始分析'">开始分析</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ========== Step 2: Progress ========== -->
+  <template x-if="step === 2">
+  <div class="progress-page">
+    <div class="progress-bg"></div>
+    <div class="progress-header">
+      <div class="progress-title" x-text="videoInfo?.filename || '分析中'"></div>
+      <div class="progress-time" x-text="'已用 ' + elapsedTime"></div>
+      <div style="font-size: 12px; color: var(--muted);" x-show="estimatedRemaining !== '计算中...'" x-text="'剩余: ' + estimatedRemaining"></div>
+    </div>
+
+    <!-- AI 思考进度条 -->
+    <div class="progress-bar-wrap" style="position: relative; overflow: hidden; height: 16px; border-radius: 8px;">
+      <div class="progress-bar" :style="{ width: (progress * 100).toFixed(1) + '%', height: '16px' }" style="border-radius: 8px;">
+        <div class="progress-bar-shimmer"></div>
+      </div>
+      <!-- 进度脉冲光点 -->
+      <div x-show="progress > 0.01 && progress < 1" style="position: absolute; top: 50%; transform: translateY(-50%); left: 0; transition: left 0.3s ease;">
+        <div class="progress-pulse" :style="{ left: 'calc(' + (progress * 100).toFixed(1) + '% - 4px)' }"></div>
+      </div>
+    </div>
+    <div style="text-align: right; font-size: 13px; color: var(--muted);">
+      <span x-text="(progress * 100).toFixed(0) + '%'"></span>
+    </div>
+
+    <!-- 错误提示 -->
+    <div x-show="analysisError" style="margin-top: 20px; padding: 16px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 10px;">
+      <div style="font-weight: 600; color: #ef4444; margin-bottom: 6px;">分析失败</div>
+      <div style="font-size: 13px; color: var(--muted);" x-text="analysisError"></div>
+      <div style="margin-top: 12px;">
+        <button class="btn btn-primary" @click="retryAnalysis">重新分析</button>
+        <button class="btn" @click="step = 1; analysisError = ''; analyzing = false;">返回上传</button>
+      </div>
+    </div>
+
+    <!-- AI 思考中 - 当前工具动态显示 -->
+    <div class="current-tool-card" x-show="currentTool && !analysisError" style="margin-top: 24px;">
+      <div class="current-tool-left">
+        <div class="current-tool-icon" x-text="currentTool?.icon || '●'"></div>
+        <div>
+          <div class="current-tool-name">
+            <span x-text="currentTool?.name || '处理中'"></span>
+            <span class="thinking-dots"></span>
+          </div>
+          <div class="current-tool-desc" x-text="currentTool?.desc || ''"></div>
+          <!-- 实时消息滚动 -->
+          <div x-show="logs.length > 0" style="margin-top: 6px; font-size: 11px; color: var(--accent); max-width: 400px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" x-text="logs[logs.length - 1]?.msg || ''"></div>
+        </div>
+      </div>
+      <div class="current-tool-right">
+        <div style="text-align: right;">
+          <div style="font-size: 20px; font-weight: 700; color: var(--accent);" x-text="(progress * 100).toFixed(0) + '%'"></div>
+          <div style="font-size: 11px; color: var(--muted);" x-text="currentTool?.subStage || ''"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stages">
+      <template x-for="s in stages" :key="s.key">
+        <div class="stage" :class="{
+          done: stageIndex(s.key) < currentStageIdx,
+          active: stageIndex(s.key) === currentStageIdx
+        }">
+          <div class="stage-icon" style="font-size: 22px;">
+            <template x-if="stageIndex(s.key) < currentStageIdx"><span x-text="s.doneIcon"></span></template>
+            <template x-if="stageIndex(s.key) === currentStageIdx"><span x-text="s.icon" class="stage-icon-active"></span></template>
+            <template x-if="stageIndex(s.key) > currentStageIdx"><span x-text="s.icon" style="opacity: 0.4; filter: grayscale(60%);"></span></template>
+          </div>
+          <div style="flex: 1;" x-text="s.label"></div>
+          <div style="font-size: 12px; color: var(--muted);" x-text="s.meta || ''"></div>
+        </div>
+      </template>
+    </div>
+
+    <div class="log-panel">
+      <template x-for="(log, idx) in logs.slice(-30)" :key="idx">
+        <div class="log-line">
+          <span class="log-time" x-text="log.time"></span>
+          <span x-text="log.msg"></span>
+        </div>
+      </template>
+    </div>
+
+    <div style="text-align: center; margin-top: 24px;">
+      <button class="btn" @click="cancelAnalysis">取消任务</button>
+    </div>
+  </div>
+  </template>
+
+  <!-- ========== Step 3: Report ========== -->
+  <div x-show="step === 3" x-transition>
+    <div class="report-header">
+      <div>
+        <div class="report-title" x-text="result.video_name || '分析报告'"></div>
+        <div class="report-meta">
+          <span x-text="formatDuration(result.meta?.duration)"></span> ·
+          <span x-text="result.meta?.resolution"></span> ·
+          <span x-text="result.breakdown?.segment_count + ' 个分镜'"></span>
+          <template x-if="result.breakdown?.scene_analysis?.video_type">
+            <span class="video-type-tag" style="margin-left: 8px; padding: 2px 10px; border-radius: 12px; font-size: 11px; font-weight: 600;"
+                  :class="result.breakdown.scene_analysis.video_type === 'creative' ? 'tag-creative' : 'tag-factual'"
+                  x-text="result.breakdown.scene_analysis.video_type === 'creative' ? '创意型' : '严谨型'"></span>
+          </template>
+        </div>
+      </div>
+      <div class="report-actions">
+        <button class="btn" @click="resetApp" title="返回上传页"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg> 返回上传</button>
+        <button class="btn btn-primary" @click="openSynthesizeModal">一键复刻</button>
+        <div style="position: relative;">
+          <button class="btn btn-download" @click="showDownloadMenu = !showDownloadMenu" @click.outside="showDownloadMenu = false">下载报告</button>
+          <div x-show="showDownloadMenu" x-transition.opacity @click.outside="showDownloadMenu = false"
+               style="position: absolute; top: 100%; right: 0; margin-top: 6px; width: 180px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); z-index: 50; overflow: hidden;">
+            <div @click="downloadReport('md'); showDownloadMenu = false" style="padding: 10px 16px; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border);" @mouseenter="$el.style.background='var(--card-2)'" @mouseleave="$el.style.background='transparent'">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg> Markdown (.md)
+            </div>
+            <div @click="downloadReport('json'); showDownloadMenu = false" style="padding: 10px 16px; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border);" @mouseenter="$el.style.background='var(--card-2)'" @mouseleave="$el.style.background='transparent'">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg> JSON (.json)
+            </div>
+            <div @click="downloadReport('docx'); showDownloadMenu = false" style="padding: 10px 16px; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border);" @mouseenter="$el.style.background='var(--card-2)'" @mouseleave="$el.style.background='transparent'">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg> Word (.docx)
+            </div>
+            <div @click="downloadReport('txt'); showDownloadMenu = false" style="padding: 10px 16px; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 8px;" @mouseenter="$el.style.background='var(--card-2)'" @mouseleave="$el.style.background='transparent'">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg> 纯文本 (.txt)
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-tabs">
+      <button class="tab-btn" :class="{ active: reportTab === 'analysis' }" @click="reportTab = 'analysis'">结构分析</button>
+      <button class="tab-btn" :class="{ active: reportTab === 'copywriting' }" @click="reportTab = 'copywriting'">文案提取</button>
+      <button class="tab-btn" :class="{ active: reportTab === 'prompts' }" @click="reportTab = 'prompts'">可复刻提示词</button>
+      <button class="tab-btn" :class="{ active: reportTab === 'quality' }" @click="reportTab = 'quality'">质量评估</button>
+    </div>
+
+    <div class="report-container">
+      <!-- 分析报告 -->
+      <div x-show="reportTab === 'analysis'" x-html="renderedReport"></div>
+
+      <!-- 文案提取 -->
+      <div x-show="reportTab === 'copywriting'" class="copywriting-section">
+        <h2>文案提取</h2>
+        <p style="color: var(--muted); font-size: 13px; margin-bottom: 24px;">音频转录（人物说话内容）和画面文字（OCR识别）上下独立展示</p>
+
+        <!-- ===== 音频转录 ===== -->
+        <div class="copy-sub">
+          <div class="copy-sub-title">音频转录</div>
+          <div style="font-size: 12px; color: var(--muted); margin-bottom: 12px;">
+            语音转文字 · 模式: <span x-text="result.asr?.mode || result.transcription?.mode || '无'"></span>
+            <span x-show="result.asr?.model || result.transcription?.model"> · 模型: <span x-text="result.asr?.model || result.transcription?.model"></span></span>
+          </div>
+
+          <template x-if="(result.asr?.text || result.transcription?.text) && (result.asr?.text || result.transcription?.text) !== ''">
+            <div>
+              <div class="transcript-box">
+                <div class="prompt-header" style="margin-bottom: 4px;">
+                  <span style="font-size: 12px; color: var(--muted);">完整转录文本</span>
+                  <button class="copy-btn" @click="copyText(result.asr?.text || result.transcription?.text)">复制</button>
+                </div>
+                <div class="transcript-text" x-text="result.asr?.text || result.transcription?.text"></div>
+              </div>
+
+              <h3 style="margin-top: 20px;">逐镜头旁白/台词</h3>
+              <template x-for="s in (result.breakdown?.segments || [])" :key="s.segment_index">
+                <div class="ocr-shot-card" x-show="s.dialogue">
+                  <div class="ocr-shot-header">
+                    <span x-text="'镜头 ' + s.segment_index"></span>
+                    <span style="color: var(--muted); font-size: 12px;" x-text="(s.start_time || 0).toFixed(1) + 's - ' + (s.end_time || 0).toFixed(1) + 's'"></span>
+                    <button class="copy-btn" @click="copyText(s.dialogue)" style="font-size: 11px; padding: 2px 8px;">复制</button>
+                  </div>
+                  <div class="ocr-shot-text" x-text="s.dialogue"></div>
+                </div>
+              </template>
+              <template x-if="!result.breakdown?.segments?.some(s => s.dialogue)">
+                <div style="color: var(--muted); font-size: 13px; padding: 8px 0;">无逐镜头台词数据（无语音内容）</div>
+              </template>
+            </div>
+          </template>
+          <template x-if="!(result.asr?.text || result.transcription?.text) || (result.asr?.text || result.transcription?.text) === ''">
+            <div style="text-align: center; padding: 40px 20px; color: var(--muted);">
+              <div style="font-size: 14px; font-weight: 500;">无音频转录</div>
+              <div style="font-size: 12px; margin-top: 6px;">该视频可能没有人物说话，或语音转写未启用</div>
+            </div>
+          </template>
+        </div>
+
+        <!-- ===== 画面文字 ===== -->
+        <div class="copy-sub" style="margin-top: 32px; padding-top: 24px; border-top: 2px solid var(--border);">
+          <div class="copy-sub-title">画面文字 (OCR)</div>
+          <div style="font-size: 12px; color: var(--muted); margin-bottom: 12px;">画面中出现的所有文字 — 字幕/标题/贴纸/品牌/路牌/UI等</div>
+
+          <template x-if="result.breakdown?.segments?.filter(s => s.on_screen_text).length">
+            <div>
+              <h3>逐镜头文字</h3>
+              <template x-for="s in result.breakdown.segments.filter(s => s.on_screen_text)" :key="s.segment_index">
+                <div class="ocr-shot-card">
+                  <div class="ocr-shot-header">
+                    <span x-text="'镜头 ' + s.segment_index"></span>
+                    <span style="color: var(--muted); font-size: 12px;" x-text="(s.start_time || 0).toFixed(1) + 's - ' + (s.end_time || 0).toFixed(1) + 's'"></span>
+                    <button class="copy-btn" @click="copyText(s.on_screen_text)" style="font-size: 11px; padding: 2px 8px;">复制</button>
+                  </div>
+                  <div class="ocr-shot-text" x-text="s.on_screen_text"></div>
+                </div>
+              </template>
+
+              <h3 style="margin-top: 24px;">全片文字汇总</h3>
+              <div class="prompt-header">
+                <span style="color: var(--muted); font-size: 13px;">所有镜头文字合并</span>
+                <button class="copy-btn" @click="copyText(result.breakdown.segments.filter(s => s.on_screen_text).map(s => '【镜头'+s.segment_index+'】'+s.on_screen_text).join('\n\n'))">一键复制</button>
+              </div>
+              <div class="prompt-box">
+                <template x-for="s in result.breakdown.segments.filter(s => s.on_screen_text)" :key="s.segment_index">
+                  <div>
+                    <strong x-text="'【镜头 ' + s.segment_index + '】'"></strong>
+                    <span x-text="s.on_screen_text" style="white-space: pre-wrap;"></span>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </template>
+          <template x-if="!result.breakdown?.segments?.filter(s => s.on_screen_text).length">
+            <div style="text-align: center; padding: 40px 20px; color: var(--muted);">
+              <div style="font-size: 14px; font-weight: 500;">未检测到画面文字</div>
+              <div style="font-size: 12px; margin-top: 6px;">该视频画面中可能没有字幕、标题或贴纸文字</div>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <!-- 提示词 -->
+      <div x-show="reportTab === 'prompts'" class="prompt-section">
+        <h2>Master Prompt（全片版）</h2>
+        <div class="prompt-header">
+          <span style="color: var(--muted); font-size: 13px;">直接粘贴到 Seedance / 可灵 / Runway</span>
+          <button class="copy-btn" @click="copyText(result.prompts?.master_prompt)">复制</button>
+        </div>
+        <div class="prompt-box" x-text="result.prompts?.master_prompt"></div>
+
+        <h2 style="margin-top: 32px;">分镜提示词（逐镜头）</h2>
+        <template x-for="shot in result.prompts?.per_shot" :key="shot.index">
+          <div class="shot-prompt">
+            <div class="shot-prompt-title">
+              镜头 <span x-text="shot.index"></span> ·
+              <span x-text="shot.duration"></span> ·
+              <span x-text="shot.shot_type"></span>
+              <button class="copy-btn" style="float: right;" @click="copyText(shot.full, this)">复制</button>
+            </div>
+            <div class="shot-prompt-text" x-text="shot.full"></div>
+            <button class="btn" @click="copyText(shot.full)" style="padding: 4px 10px; font-size: 12px; margin-top: 8px;">复制此段提示词</button>
+          </div>
+        </template>
+
+        <h2 style="margin-top: 32px;">一句话标签（Kling 多镜头）</h2>
+        <div class="prompt-header">
+          <span style="color: var(--muted); font-size: 13px;">每个镜头一句话，快速喂给多镜头 API</span>
+          <button class="copy-btn" @click="copyText(result.prompts?.one_liners?.join('\n'))">复制全部</button>
+        </div>
+        <div class="prompt-box" x-text="result.prompts?.one_liners?.join('\n')"></div>
+      </div>
+
+      <!-- 质量评估 -->
+      <div x-show="reportTab === 'quality'" class="quality-review">
+        <h2 style="margin-bottom: 16px;">镜头质量评估</h2>
+        <div style="margin-bottom: 24px; padding: 20px; background: var(--card-2); border-radius: 10px; text-align: center;">
+          <div style="font-size: 14px; color: var(--muted); margin-bottom: 8px;">综合得分</div>
+          <div class="score-big" x-text="result.prompts?.quality_review?.score + '/10'"></div>
+          <div class="score-bar" style="max-width: 300px; margin: 12px auto 0;">
+            <div class="score-bar-fill" :style="{ width: (result.prompts?.quality_review?.score * 10) + '%' }"></div>
+          </div>
+        </div>
+        <template x-for="item in result.prompts?.quality_review?.items" :key="item.name">
+          <div class="review-item">
+            <div class="review-item-left" style="flex: 1; padding-right: 20px;">
+              <div style="font-weight: 500;" x-text="item.name"></div>
+              <div style="font-size: 12px; color: var(--muted); margin-top: 2px;" x-text="item.value"></div>
+              <div style="font-size: 12px; color: var(--muted); margin-top: 2px;" x-text="item.reference || ''"></div>
+              <div class="review-item-bar">
+                <div class="review-item-bar-fill"
+                     :class="item.pass ? 'good' : 'bad'"
+                     :style="{ width: (item.score ? item.score * 10 : (item.pass ? 90 : 40)) + '%' }"></div>
+              </div>
+            </div>
+            <div :class="item.pass ? 'review-pass' : 'review-fail'" style="font-weight: 600; white-space: nowrap;">
+              <span x-text="item.pass ? '✓ 通过' : '✗ 待优化'"></span>
+            </div>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <div style="text-align: center; margin-top: 24px;">
+      <button class="btn" @click="scrollToTop" title="回到顶部"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg> 返回置顶</button>
+    </div>
+  </div>
+
+  <!-- ========== Settings Modal ========== -->
+  <!-- 通用确认对话框 -->
+  <div class="modal-backdrop" x-show="confirmDialog.show" x-transition.opacity
+       style="display: none; z-index: 9999;"
+       @click.self="confirmDialog.show = false"
+       @keydown.escape.window="confirmDialog.show = false">
+    <div class="modal" @click.stop style="max-width: 420px;">
+      <div class="modal-header">
+        <div class="modal-title" x-text="confirmDialog.title || '确认'"></div>
+        <button class="modal-close" @click="confirmDialog.show = false">×</button>
+      </div>
+      <div class="modal-body" style="padding: 20px 24px;">
+        <div x-show="confirmDialog.message" x-text="confirmDialog.message"
+             style="font-size: 14px; line-height: 1.6; color: var(--text); white-space: pre-wrap;"></div>
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button class="btn" @click="confirmDialog.show = false" x-text="confirmDialog.cancelText || '取消'"></button>
+        <button class="btn"
+                :class="confirmDialog.danger ? 'btn-danger' : 'btn-primary'"
+                @click="confirmDialog.onConfirm && confirmDialog.onConfirm(); confirmDialog.show = false"
+                x-text="confirmDialog.confirmText || '确定'"></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" x-show="showSettings" x-transition.opacity
+       style="display: none;"
+       @click.self="closeSettings">
+    <div class="modal" @click.stop>
+      <div class="modal-header">
+      <div class="modal-title">设置</div>
+      <button class="modal-close" @click="closeSettings">×</button>
+    </div>
+
+    <div class="modal-body">
+      <div class="section-tabs" style="margin-top: 0;">
+        <button class="tab-btn" :class="{ active: settingsTab === 'api' }" @click="settingsTab = 'api'">API 配置</button>
+        <button class="tab-btn" :class="{ active: settingsTab === 'model' }" @click="settingsTab = 'model'">模型选择</button>
+        <button class="tab-btn" :class="{ active: settingsTab === 'advanced' }" @click="settingsTab = 'advanced'">高级</button>
+      </div>
+
+      <!-- API 配置 -->
+      <div x-show="settingsTab === 'api'">
+        <div x-show="!settings.dashscope_api_key"
+             style="margin-bottom: 16px; padding: 12px 16px; background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.3); border-radius: 8px; font-size: 13px;">
+          <div style="font-weight: 600; color: var(--warning); margin-bottom: 4px;">⚠ 请先配置 API Key</div>
+          <div style="color: var(--muted);">未配置 API Key 无法启动分析。请到阿里云百炼控制台申请一个 Key，然后填到下方输入框。</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">
+            通义千问 API Key（阿里云百炼）
+            <span class="status-pill" :class="settings.dashscope_api_key ? 'ok' : 'warn'"
+                  style="margin-left: 8px;"
+                  x-text="settings.dashscope_api_key ? '已配置' : '未配置'">未配置</span>
+          </label>
+          <input type="password" class="form-input" x-model="settingsForm.dashscope_api_key"
+                 placeholder="sk-xxxxxxxxxxxxxxxx" />
+          <div class="form-hint">
+            一站式搞定视觉分析 (Qwen3-VL)、文本分析 (Qwen-Plus)、语音识别 (Paraformer)。
+            <a href="https://bailian.console.aliyun.com/" target="_blank" style="color: var(--accent);">去阿里云百炼获取 →</a>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-top: 16px;">
+          <label class="form-label">API Base URL（地域 / WorkspaceId）</label>
+          <input type="text" class="form-input" x-model="settingsForm.dashscope_base_url"
+                 placeholder="https://dashscope.aliyuncs.com/compatible-mode/v1" />
+          <div class="form-hint">
+            默认使用公共地址；如需指定地域/业务空间，填写形如
+            <code style="background: var(--card-2); padding: 1px 4px; border-radius: 3px;">https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1</code>
+            （各地域 API Key 不同，请勿混用）。
+          </div>
+        </div>
+
+        <div style="margin-top: 20px; padding: 16px; background: var(--card-2); border-radius: 8px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <div style="font-weight: 500; font-size: 14px;">测试连通性</div>
+              <div style="font-size: 12px; color: var(--muted); margin-top: 2px;">验证 API Key 是否有效</div>
+            </div>
+            <button class="btn btn-primary" @click="testApiKeys" :disabled="testingApi">
+              <span x-show="testingApi" class="spinner" style="margin-right: 6px;"></span>
+              <span x-text="testingApi ? '测试中...' : '开始测试'">开始测试</span>
+            </button>
+          </div>
+          <div x-show="apiTestResult" style="margin-top: 12px; font-size: 13px;">
+            <template x-if="apiTestResult && apiTestResult.results">
+              <template x-for="(r, name) in apiTestResult.results">
+                <div style="padding: 6px 0; display: flex; justify-content: space-between;">
+                  <span x-text="name === 'dashscope' ? '通义千问' : (name === 'paraformer' ? 'Paraformer语音' : name)"></span>
+                  <span :class="r.ok ? 'review-pass' : 'review-fail'" style="font-weight: 500;">
+                    <span x-text="r.ok ? '✓ 连接成功 (' + r.model + ')' : '✗ ' + r.error"></span>
+                  </span>
+                </div>
+              </template>
+            </template>
+          </div>
+        </div>
+      </div>
+
+      <!-- 模型选择 -->
+      <div x-show="settingsTab === 'model'">
+        <div class="card-group">
+          <div class="card-group-title">视觉模型 (Qwen3-VL)</div>
+          <div class="card-group-body">
+            <div class="form-group">
+              <label class="form-label">画面描述模型</label>
+              <select class="form-select" x-model="settingsForm.qwen_vl_model">
+                <option value="qwen3-vl-plus">qwen3-vl-plus（推荐，性价比高）</option>
+                <option value="qwen3-vl-flash">qwen3-vl-flash（极速，便宜）</option>
+                <option value="qwen3-vl-max">qwen3-vl-max（高质量，更贵）</option>
+                <option value="qwen3-vl-235b-a22b-thinking">qwen3-vl-235b-a22b-thinking（深度思考，仅思考）</option>
+                <option value="qwen-vl-plus">qwen-vl-plus（旧版 2.5）</option>
+                <option value="qwen-vl-max">qwen-vl-max（旧版 2.5）</option>
+              </select>
+              <div class="form-hint">Qwen3-VL 系列支持视频理解、三维定位、Markdown 文档解析等新能力。</div>
+            </div>
+            <div class="form-group" style="margin-top: 12px;">
+              <label class="form-label">
+                <input type="checkbox" x-model="settingsForm.vl_high_resolution"
+                       style="margin-right: 6px; vertical-align: middle;" />
+                高分辨率图像识别 (vl_high_resolution_images)
+              </label>
+              <div class="form-hint">
+                开启后保留更多细节（适合票据/精细文字/微小物体）；默认关闭以节省 Token。
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-group">
+          <div class="card-group-title">文本模型</div>
+          <div class="card-group-body">
+            <div class="form-group">
+              <label class="form-label">综合分析模型</label>
+              <select class="form-select" x-model="settingsForm.qwen_llm_model">
+                <option value="qwen-plus">qwen-plus（推荐，均衡）</option>
+                <option value="qwen3.7-plus">qwen3.7-plus（混合思考，最新）</option>
+                <option value="qwen3.6-plus">qwen3.6-plus（混合思考）</option>
+                <option value="qwen3.5-plus">qwen3.5-plus（混合思考）</option>
+                <option value="qwen-turbo">qwen-turbo（快，便宜）</option>
+                <option value="qwen-max">qwen-max（最强，最贵）</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-group">
+          <div class="card-group-title">思考模式 (Qwen3 混合思考模型)</div>
+          <div class="card-group-body">
+            <div class="form-group">
+              <label class="form-label">
+                <input type="checkbox" x-model="settingsForm.enable_thinking"
+                       style="margin-right: 6px; vertical-align: middle;" />
+                开启思考模式 (enable_thinking)
+              </label>
+              <div class="form-hint">
+                适用于 qwen3.7 / qwen3.6 / qwen3.5 / qwen3-vl-plus 等混合思考模型；
+                <code style="background: var(--card-2); padding: 1px 4px; border-radius: 3px;">qwen3-vl-235b-a22b-thinking</code>
+                为仅思考模型，无法关闭。
+              </div>
+            </div>
+            <div class="form-group" style="margin-top: 12px;" x-show="settingsForm.enable_thinking">
+              <label class="form-label">思考长度上限 (thinking_budget)</label>
+              <input type="number" class="form-input" x-model.number="settingsForm.thinking_budget"
+                     min="512" max="131072" step="512" placeholder="8192" />
+              <div class="form-hint">
+                限制思考过程的 Token 数，超出会截断并直接进入回复。默认 8192。
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-group">
+          <div class="card-group-title">语音识别 (ASR)</div>
+          <div class="card-group-body">
+            <div class="form-group">
+              <label class="form-label">转写模式</label>
+              <select class="form-select" x-model="settingsForm.asr_mode">
+                <option value="aliyun">阿里云 Paraformer（推荐，准确率高）</option>
+                <option value="local">本地 faster-whisper（免费，需下载模型）</option>
+              </select>
+            </div>
+            <div class="form-group" x-show="settingsForm.asr_mode === 'local'">
+              <label class="form-label">本地 Whisper 模型大小</label>
+              <select class="form-select" x-model="settingsForm.whisper_model">
+                <option value="tiny">tiny（最快，精度一般）</option>
+                <option value="base">base（均衡）</option>
+                <option value="small">small（较准，稍慢）</option>
+                <option value="medium">medium（很准，慢）</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-group">
+          <div class="card-group-title">分析档位</div>
+          <div class="card-group-body">
+            <div class="form-group">
+              <label class="form-label">默认分析档位</label>
+              <div class="quality-group">
+                <div class="quality-btn" :class="{ active: settingsForm.default_quality === 'economy' }"
+                     @click="settingsForm.default_quality = 'economy'">经济</div>
+                <div class="quality-btn" :class="{ active: settingsForm.default_quality === 'standard' }"
+                     @click="settingsForm.default_quality = 'standard'">标准</div>
+                <div class="quality-btn" :class="{ active: settingsForm.default_quality === 'quality' }"
+                     @click="settingsForm.default_quality = 'quality'">高质量</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 高级 -->
+      <div x-show="settingsTab === 'advanced'">
+        <div style="font-size: 13px; color: var(--muted); margin-bottom: 12px; padding: 8px 12px; background: var(--card-2); border-radius: 6px;">
+          以下为兼容配置，通常不需要修改
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">OpenAI API Key（兼容用）</label>
+          <input type="password" class="form-input" x-model="settingsForm.openai_api_key"
+                 placeholder="sk-xxxxxxxxxxxxxxxx" />
+          <div class="form-hint">可选：用于 OpenAI 兼容的模型服务</div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">OpenAI Base URL</label>
+          <input type="text" class="form-input" x-model="settingsForm.openai_base_url"
+                 placeholder="https://api.openai.com/v1" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">视频时长上限（秒）</label>
+          <input type="number" class="form-input" x-model.number="settingsForm.duration_limit_s" min="10" max="3600" />
+          <div class="form-hint">默认 600 秒（10 分钟），最大 3600 秒（1 小时）</div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">服务端口</label>
+          <input type="number" class="form-input" x-model.number="settingsForm.web_port" min="1024" max="65535" />
+          <div class="form-hint">修改后需重启服务生效</div>
+        </div>
+
+        <div style="margin-top: 20px; padding: 16px; background: var(--card-2); border-radius: 8px;">
+          <div style="font-weight: 500; font-size: 14px; margin-bottom: 8px;">数据位置</div>
+          <div style="font-size: 12px; color: var(--muted); font-family: monospace;"
+               x-text="settings.settings_path || 'data/settings.json'">data/settings.json</div>
+          <div style="font-size: 12px; color: var(--muted); margin-top: 6px;">
+            所有配置保存在本地，不会上传到任何服务器</div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="modal-footer">
+      <div>
+        <span x-show="saveSettingsError" style="color: var(--error); font-size: 13px;"
+              x-text="saveSettingsError"></span>
+      </div>
+      <div style="display: flex; gap: 8px;">
+        <button class="btn" @click="closeSettings">取消</button>
+        <button class="btn btn-primary" @click="saveSettings" :disabled="savingSettings">
+          <span x-show="savingSettings" class="spinner" style="margin-right: 6px;"></span>
+          <span x-text="savingSettings ? '保存中...' : '保存'">保存</span>
+        </button>
+      </div>
+    </div>
+  </div>
+  </div>
+
+  <!-- ========== Synthesize Modal ========== -->
+  <div class="modal-backdrop" x-show="showSynthesizeModal" x-transition.opacity
+       style="display: none;"
+       @click.self="showSynthesizeModal = false">
+    <div class="modal" @click.stop style="max-width: 600px;">
+      <div class="modal-header">
+        <div class="modal-title">一键复刻视频</div>
+        <button class="modal-close" @click="showSynthesizeModal = false">×</button>
+      </div>
+
+      <div class="modal-body">
+        <div x-show="!synthTaskId">
+          <div style="font-size: 13px; color: var(--muted); margin-bottom: 16px;">
+            基于拆解结果，复用原视频镜头，重新配音+字幕+BGM，生成一个复刻版视频
+          </div>
+
+          <div class="card-group">
+            <div class="card-group-title">配音设置</div>
+            <div class="card-group-body">
+              <div class="form-group">
+                <label class="form-label">配音文案</label>
+                <textarea class="form-input" x-model="synthForm.script_text" rows="4"
+                          style="resize: vertical; font-family: inherit;"></textarea>
+                <div class="form-hint">默认使用原视频语音转写文本，可修改</div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">TTS 提供商</label>
+                  <select class="form-select" x-model="synthForm.tts_provider">
+                    <option value="auto">自动（优先国内）</option>
+                    <option value="aliyun">阿里云 CosyVoice</option>
+                    <option value="edge">Edge TTS（免费）</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">语速</label>
+                  <select class="form-select" x-model.number="synthForm.tts_rate">
+                    <option value="0.8">0.8x 慢速</option>
+                    <option value="1.0">1.0x 正常</option>
+                    <option value="1.1">1.1x 稍快</option>
+                    <option value="1.2">1.2x 快速</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-group">
+            <div class="card-group-title">字幕设置</div>
+            <div class="card-group-body">
+              <div class="form-group">
+                <label class="form-label" style="display: flex; align-items: center; gap: 8px;">
+                  <input type="checkbox" x-model="synthForm.enable_subtitles" />
+                  启用字幕
+                </label>
+              </div>
+              <div class="form-group" x-show="synthForm.enable_subtitles">
+                <label class="form-label">字幕位置</label>
+                <select class="form-select" x-model="synthForm.subtitle_position">
+                  <option value="bottom">底部（推荐）</option>
+                  <option value="center">中间</option>
+                  <option value="top">顶部</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-group">
+            <div class="card-group-title">BGM 设置</div>
+            <div class="card-group-body">
+              <div class="form-group">
+                <label class="form-label">BGM 文件夹路径（可选）</label>
+                <input type="text" class="form-input" x-model="synthForm.bgm_dir"
+                       placeholder="留空则不加背景音乐" />
+                <div class="form-hint">填写本地文件夹路径，将随机选择一首作为BGM</div>
+              </div>
+              <div class="form-group" x-show="synthForm.bgm_dir">
+                <label class="form-label">BGM 音量</label>
+                <input type="range" min="0" max="1" step="0.1" x-model.number="synthForm.bgm_volume" />
+                <div style="font-size: 12px; color: var(--muted);" x-text="'当前: ' + (synthForm.bgm_volume * 100).toFixed(0) + '%'"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 合成进度 -->
+        <div x-show="synthTaskId">
+          <div style="text-align: center; padding: 20px 0;">
+            <div class="spinner" style="width: 40px; height: 40px; border-width: 4px; margin-bottom: 16px;"></div>
+            <div style="font-size: 16px; font-weight: 600; margin-bottom: 8px;" x-text="synthStatus || '合成中...'"></div>
+            <div style="font-size: 13px; color: var(--muted);">
+              进度: <span x-text="(synthProgress * 100).toFixed(0) + '%'"></span>
+            </div>
+            <div class="progress-bar-wrap" style="margin: 16px 0;">
+              <div class="progress-bar" :style="{ width: (synthProgress * 100).toFixed(0) + '%' }"></div>
+            </div>
+          </div>
+          <div x-show="synthError" style="color: var(--error); font-size: 13px; text-align: center; padding: 12px; background: rgba(244,63,94,0.1); border-radius: 8px;">
+            <span x-text="synthError"></span>
+          </div>
+          <div x-show="synthDone && !synthError" style="text-align: center; padding: 16px;">
+            <div style="color: var(--success); font-size: 16px; font-weight: 600; margin-bottom: 12px;">合成完成</div>
+            <a :href="'/api/synthesize/' + synthTaskId + '/download'" class="btn btn-primary"
+               style="text-decoration: none; display: inline-block;">
+              下载视频
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <div></div>
+        <div style="display: flex; gap: 8px;">
+          <button class="btn" @click="closeSynthesizeModal" x-show="!synthTaskId || synthDone">关闭</button>
+          <button class="btn btn-primary" @click="startSynthesize" :disabled="synthTaskId && !synthDone" x-show="!synthTaskId">
+            <span class="spinner" x-show="submittingSynth" style="margin-right: 6px;"></span>
+            <span x-text="submittingSynth ? '提交中...' : '开始合成'">开始合成</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rename modal (must be inside x-data scope) -->
+  <div x-show="renameItem" x-transition.opacity style="position: fixed; inset: 0; z-index: 250; background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center;">
+    <div @click.outside="renameItem=null" style="background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; box-shadow: 0 12px 40px rgba(0,0,0,0.3); z-index: 300; width: 340px;" @click.stop>
+      <div style="font-size: 14px; font-weight: 600; margin-bottom: 12px;">重命名</div>
+      <input type="text" x-model="renameText" @keyup.enter="doRename()" @keyup.escape="renameItem=null"
+             style="width:100%; background:var(--card-2); border:1px solid var(--border); border-radius:8px; padding:8px 12px; color:var(--fg); font-size:13px; outline:none;" />
+      <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px;">
+        <button @click="renameItem=null" style="background:none; border:1px solid var(--border); border-radius:6px; padding:5px 14px; font-size:12px; color:var(--muted); cursor:pointer;">取消</button>
+        <button @click="doRename()" style="background:var(--accent); border:none; border-radius:6px; padding:5px 14px; font-size:12px; color:#fff; cursor:pointer;">确认</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+function app() {
+  return {
+    step: 1,
+    theme: localStorage.getItem('theme') || 'dark',
+    videoInfo: null,
+    quality: 'standard',
+    firstN: 0,
+    estimate: { estimated_frames: 0, estimated_cost_yuan: 0 },
+    estimates: null,
+    isDragover: false,
+    analyzing: false,
+    analysisError: '',
+    progress: 0,
+    currentStage: '',
+    logs: [],
+    taskId: null,
+    startTime: 0,
+    elapsedTime: '0:00',
+    elapsedTimer: null,
+    result: {},
+    renderedReport: '',
+    reportTab: 'analysis',
+    sse: null,
+    sseReconnectAttempts: 0,
+    maxSseReconnectAttempts: 3,
+
+    // History
+    showHistory: false,
+    historyList: [],
+    currentHistoryId: null,
+    selectedIds: [],
+    selectAll: false,
+    historyDateFrom: '',
+    historyDateTo: '',
+    renameItem: null,
+    renameText: '',
+
+    // Estimated remaining time
+    estimatedRemaining: '计算中...',
+
+    // Copy toast
+
+    // Settings
+    showSettings: false,
+    showDownloadMenu: false,
+    settingsTab: 'api',
+    settings: {},
+    settingsForm: {},
+    hasCloudKeys: false,
+    savingSettings: false,
+    saveSettingsError: '',
+    testingApi: false,
+    apiTestResult: null,
+    firstRunDismissed: localStorage.getItem('trea_first_run_dismissed') === '1',
+
+    stageOrder: [
+      { key: 'preprocess', label: '预处理' },
+      { key: 'scene', label: '镜头切分' },
+      { key: 'asr', label: '语音转写' },
+      { key: 'music', label: '音乐分析' },
+      { key: 'visual', label: '画面描述' },
+      { key: 'understand', label: '综合分析' },
+      { key: 'report', label: '生成报告' },
+    ],
+    currentTool: null,
+
+    // Synthesize
+    showSynthesizeModal: false,
+
+    // 通用确认对话框
+    confirmDialog: { show: false, title: '', message: '', confirmText: '确定', cancelText: '取消', danger: false, onConfirm: null },
+    synthForm: {
+      script_text: '',
+      tts_provider: 'auto',
+      tts_rate: 1.0,
+      enable_subtitles: true,
+      subtitle_position: 'bottom',
+      bgm_dir: '',
+      bgm_volume: 0.3,
+    },
+    synthTaskId: null,
+    synthProgress: 0,
+    synthStatus: '',
+    synthError: '',
+    synthDone: false,
+    submittingSynth: false,
+    synthSSE: null,
+
+    saveState() {
+      if (this.step >= 1) {
+        localStorage.setItem('trea_step', this.step);
+      }
+      if (this.videoInfo) {
+        localStorage.setItem('trea_video_info', JSON.stringify(this.videoInfo));
+      }
+      if (this.taskId) {
+        localStorage.setItem('trea_task_id', this.taskId);
+      }
+      if (this.quality) {
+        localStorage.setItem('trea_quality', this.quality);
+      }
+      if (this.firstN !== undefined) {
+        localStorage.setItem('trea_first_n', this.firstN);
+      }
+      if (this.step === 3 && this.result) {
+        localStorage.setItem('trea_result', JSON.stringify(this.result));
+        localStorage.setItem('trea_rendered_report', this.renderedReport || '');
+      }
+      if (this.startTime) {
+        localStorage.setItem('trea_start_time', this.startTime);
+      }
+    },
+
+    clearState() {
+      const keys = ['trea_step', 'trea_video_info', 'trea_task_id', 'trea_result', 'trea_rendered_report', 'trea_start_time', 'trea_logs', 'trea_progress', 'trea_stage'];
+      keys.forEach(k => localStorage.removeItem(k));
+    },
+
+    startElapsedTimer() {
+      if (this.elapsedTimer) clearInterval(this.elapsedTimer);
+      this.elapsedTimer = setInterval(() => {
+        const s = Math.floor((Date.now() - this.startTime) / 1000);
+        const m = Math.floor(s / 60);
+        this.elapsedTime = `${m}:${String(s % 60).padStart(2, '0')}`;
+      }, 1000);
+    },
+
+    init() {
+      // 刷新总是回到主界面 (上传页), 不恢复步骤状态
+      this.step = 1;
+      // 但保留用户偏好设置 (档位 / firstN)
+      const savedQuality = localStorage.getItem('trea_quality');
+      const savedFirstN = localStorage.getItem('trea_first_n');
+      if (savedQuality) this.quality = savedQuality;
+      if (savedFirstN) this.firstN = parseInt(savedFirstN) || 0;
+
+      document.documentElement.dataset.theme = this.theme;
+      this.loadSettings().then(() => {
+        if (this.settings && this.settings.theme && this.settings.theme !== this.theme) {
+          this.theme = this.settings.theme;
+          document.documentElement.dataset.theme = this.theme;
+          localStorage.setItem('theme', this.theme);
+        }
+        // 首次运行: 未配置 API Key 且用户从未主动关闭过 banner, 自动打开设置
+        // 注意: 400ms 延迟是为了让 loadSettings 渲染完成 + banner 出现在 DOM
+        // 必须在 setTimeout 内再次检查状态, 避免用户在延迟期间关闭 banner 后 modal 仍弹出
+        if (!this.hasCloudKeys && !this.firstRunDismissed && !localStorage.getItem('trea_settings_done')) {
+          setTimeout(() => {
+            if (!this.firstRunDismissed && !this.hasCloudKeys) {
+              this.openSettingsForSetup();
+            }
+          }, 400);
+        }
+      });
+
+      // 清除过期状态键 (避免误恢复)
+      ['trea_step', 'trea_video_info', 'trea_task_id', 'trea_result',
+       'trea_rendered_report', 'trea_start_time', 'trea_current_history_id'].forEach(k => {
+        localStorage.removeItem(k);
+      });
+    },
+
+    async loadSettings() {
+      try {
+        const res = await fetch('/api/settings');
+        const data = await res.json();
+        this.settings = data;
+        this.settingsForm = { ...data };
+        this.hasCloudKeys = data.has_cloud_keys || false;
+        if (data.default_quality) {
+          this.quality = data.default_quality;
+        }
+      } catch (e) {
+        console.warn('加载设置失败', e);
+      }
+    },
+
+    async saveSettings() {
+      this.savingSettings = true;
+      this.saveSettingsError = '';
+      try {
+        const payload = {};
+        for (const k of Object.keys(this.settingsForm)) {
+          payload[k] = this.settingsForm[k];
+        }
+        const res = await fetch('/api/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          this.saveSettingsError = (data.errors || ['保存失败']).join('；');
+          return;
+        }
+        this.settings = data;
+        this.hasCloudKeys = data.has_cloud_keys || false;
+        // 标记用户已成功保存过设置 (用于首启动判断)
+        localStorage.setItem('trea_settings_done', '1');
+        // 显示警告（如未配置 API Key），但不阻止保存
+        if (data.warnings && data.warnings.length) {
+          this.saveSettingsError = '⚠️ ' + data.warnings.join('；');
+        }
+        this.showSettings = false;
+      } catch (e) {
+        this.saveSettingsError = '保存失败: ' + e.message;
+      } finally {
+        this.savingSettings = false;
+      }
+    },
+
+    closeSettings() {
+      this.showSettings = false;
+      this.saveSettingsError = '';
+      this.apiTestResult = null;
+    },
+
+    openSettingsForSetup() {
+      // 清空上次的错误状态, 避免在首次设置时显示陈旧的警告
+      this.saveSettingsError = '';
+      this.apiTestResult = null;
+      this.settingsTab = 'api';
+      this.showSettings = true;
+    },
+
+    // Synthesize
+    openSynthesizeModal() {
+      this.synthForm.script_text = this.result?.transcription?.text || '';
+      this.showSynthesizeModal = true;
+    },
+
+    closeSynthesizeModal() {
+      if (this.synthSSE) {
+        this.synthSSE.close();
+        this.synthSSE = null;
+      }
+      this.showSynthesizeModal = false;
+    },
+
+    async startSynthesize() {
+      if (!this.videoInfo || !this.result) return;
+      this.submittingSynth = true;
+      this.synthError = '';
+      try {
+        const res = await fetch('/api/synthesize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            task_id: this.taskId,
+            video_path: this.result.video_path,
+            script_text: this.synthForm.script_text,
+            tts_provider: this.synthForm.tts_provider,
+            tts_rate: this.synthForm.tts_rate,
+            enable_subtitles: this.synthForm.enable_subtitles,
+            subtitle_position: this.synthForm.subtitle_position,
+            bgm_dir: this.synthForm.bgm_dir,
+            bgm_volume: this.synthForm.bgm_volume,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || '提交失败');
+        this.synthTaskId = data.task_id;
+        this.pollSynthProgress();
+      } catch (e) {
+        this.synthError = e.message;
+      } finally {
+        this.submittingSynth = false;
+      }
+    },
+
+    pollSynthProgress() {
+      if (!this.synthTaskId) return;
+      const es = new EventSource(`/api/synthesize/${this.synthTaskId}/progress`);
+      this.synthSSE = es;
+      es.onmessage = (e) => {
+        try {
+          const data = JSON.parse(e.data);
+          this.synthProgress = data.progress || 0;
+          this.synthStatus = data.message || '';
+          if (data.done) {
+            es.close();
+            this.synthSSE = null;
+            if (data.stage === 'error') {
+              this.synthError = data.message;
+            } else {
+              this.synthDone = true;
+            }
+          }
+        } catch (err) {
+          console.error(err);
+        }
+      };
+      es.onerror = () => {
+        es.close();
+        this.synthSSE = null;
+        if (!this.synthDone) {
+          this.synthError = '连接断开，请刷新页面查看结果';
+        }
+      };
+    },
+
+    async testApiKeys() {
+      this.testingApi = true;
+      this.apiTestResult = null;
+      try {
+        const res = await fetch('/api/settings/test', { method: 'POST' });
+        const data = await res.json();
+        this.apiTestResult = data;
+      } catch (e) {
+        this.apiTestResult = { ok: false, results: { error: e.message } };
+      } finally {
+        this.testingApi = false;
+      }
+    },
+
+    toggleTheme() {
+      const newTheme = this.theme === 'dark' ? 'light' : 'dark';
+      this.theme = newTheme;
+      document.documentElement.dataset.theme = newTheme;
+      localStorage.setItem('theme', newTheme);
+      // 同步到后端设置，自动保存
+      fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ theme: newTheme }),
+      }).catch(() => {});
+    },
+
+    scrollToTop() {
+      const el = document.querySelector('.report-container');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      else window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+
+    handleDrop(e) {
+      this.isDragover = false;
+      const file = e.dataTransfer.files[0];
+      if (file) this.uploadFile(file);
+    },
+
+    handleFileSelect(e) {
+      const file = e.target.files[0];
+      if (file) this.uploadFile(file);
+    },
+
+    async uploadFile(file) {
+      const fd = new FormData();
+      fd.append('file', file);
+      try {
+        const res = await fetch('/api/inspect', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (data.error) {
+          alert(data.error);
+          return;
+        }
+        this.videoInfo = { filename: file.name, ...data };
+        this.estimates = data.estimates || { standard: data.estimate };
+        this.estimate = this.estimates[this.quality] || data.estimate;
+        this.taskId = data.task_id;
+        this.saveState();
+      } catch (e) {
+        alert('上传失败: ' + e.message);
+      }
+    },
+
+    setQuality(q) {
+      this.quality = q;
+      if (this.estimates && this.estimates[q]) {
+        this.estimate = this.estimates[q];
+      }
+      this.saveState();
+    },
+
+    async recalcEstimate() {
+      if (!this.videoInfo || !this.videoInfo.meta) return;
+      try {
+        const res = await fetch('/api/estimate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            quality: this.quality,
+            first_n_seconds: this.firstN || 0,
+            meta: this.videoInfo.meta,
+          }),
+        });
+        const data = await res.json();
+        if (data.estimates && Object.keys(data.estimates).length) {
+          this.estimates = data.estimates;
+          this.estimate = data.current || this.estimates[this.quality];
+        }
+      } catch (e) { /* silent */ }
+    },
+
+    formatCost(yuan) {
+      if (yuan === null || yuan === undefined || yuan === 0) return '¥--';
+      return '¥' + Number(yuan).toFixed(2);
+    },
+
+    stageLabel(stage) {
+      const map = {
+        'queued': '排队中',
+        'probing': '探测视频',
+        'sampling': '采样抽帧',
+        'asr': '语音识别',
+        'vision': '画面分析',
+        'tagging': '镜头标注',
+        'structuring': '结构化',
+        'review': '质量评估',
+        'prompts': '生成提示词',
+        'rendering': '渲染报告',
+        'done': '完成',
+        'error': '失败',
+      };
+      return map[stage] || stage;
+    },
+
+    clearFile() {
+      this.videoInfo = null;
+      this.estimates = null;
+      this.$refs.fileInput.value = '';
+    },
+
+    async startAnalysis() {
+      if (!this.videoInfo) return;
+      this.analyzing = true;
+      this.step = 2;
+      this.startTime = Date.now();
+      this.logs = [];
+      this.progress = 0;
+
+      this.startElapsedTimer();
+
+      try {
+        const params = new URLSearchParams({
+          video_path: this.videoInfo.video_path,
+          quality: this.quality,
+          first_n_seconds: this.firstN,
+        });
+        const res = await fetch('/api/analyze?' + params.toString(), { method: 'POST' });
+        const data = await res.json();
+        this.taskId = data.task_id;
+        this.connectSSE();
+        this.saveState();
+      } catch (e) {
+        alert('启动分析失败: ' + e.message);
+        this.step = 1;
+      }
+    },
+
+    connectSSE(taskId) {
+      if (this.sse) {
+        this.sse.close();
+      }
+      if (!taskId) taskId = this.taskId;
+      if (!taskId) return;
+
+      const es = new EventSource(`/api/tasks/${taskId}/progress`);
+      this.sse = es;
+      this.sseReconnectAttempts = 0;
+
+      es.onmessage = (e) => {
+        try {
+          const data = JSON.parse(e.data);
+          this.onSSEProgress(data);
+        } catch (err) {
+          console.error('SSE 解析错误:', err);
+        }
+      };
+
+      es.onerror = () => {
+        if (this.analyzing && this.sseReconnectAttempts < this.maxSseReconnectAttempts) {
+          this.sseReconnectAttempts++;
+          console.log(`SSE 断开，尝试重连 (${this.sseReconnectAttempts}/${this.maxSseReconnectAttempts})...`);
+          setTimeout(() => {
+            es.close();
+            this.connectSSE();
+          }, 2000);
+        } else {
+          es.close();
+          if (this.analyzing) {
+            console.log('SSE 重连次数用尽，停止尝试');
+          }
+        }
+      };
+    },
+
+    onSSEProgress(data) {
+      this.currentStage = data.stage;
+      this.progress = Math.max(this.progress, data.progress);
+      if (data.message) {
+        const now = new Date();
+        const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+        this.logs.push({ time, msg: data.message });
+      }
+      // 更新当前工具
+      if (data.stage === 'error') {
+        this.currentTool = { icon: '❌', name: '分析失败', desc: data.message || '未知错误', subStage: '' };
+      } else if (data.stage === 'cancelled') {
+        this.currentTool = { icon: '⏹️', name: '已取消', desc: data.message || '任务已取消', subStage: '' };
+      } else {
+        this.currentTool = this.getToolInfo(data.stage, data.message);
+      }
+      // 更新预估剩余时间
+      this.estimateRemaining();
+      // 保存状态
+      this.saveState();
+      if (data.done) {
+        this.sse.close();
+        this.currentTool = null;
+        if (data.stage === 'cancelled') {
+          this.analyzing = false;
+          if (this.elapsedTimer) clearInterval(this.elapsedTimer);
+          // 自动返回上传页
+          setTimeout(() => {
+            this.step = 1;
+            this.clearState();
+          }, 800);
+        } else if (data.stage === 'error') {
+          this.analyzing = false;
+          this.analysisError = data.message || '分析失败';
+          if (this.elapsedTimer) clearInterval(this.elapsedTimer);
+        } else {
+          this.loadResult();
+        }
+      }
+    },
+
+    getToolInfo(stage, message) {
+      const toolMap = {
+        preprocess: {
+          icon: '🎬',
+          name: '视频预处理',
+          desc: '提取音频、抽取关键帧、探测元数据',
+          subStage: '视频加载中...'
+        },
+        scene: {
+          icon: '🎞️',
+          name: '镜头切分',
+          desc: '识别场景切换点，切割镜头边界',
+          subStage: '场景分析中...'
+        },
+        asr: {
+          icon: '🎤',
+          name: '语音识别',
+          desc: '阿里云 Paraformer 语音转文字中...',
+          subStage: '语音转写中...'
+        },
+        music: {
+          icon: '🎵',
+          name: 'BGM 分析',
+          desc: '分析背景音乐特征和节拍',
+          subStage: '音乐分析中...'
+        },
+        visual: {
+          icon: '👁️',
+          name: '画面理解',
+          desc: '通义千问多模态视觉模型描述画面',
+          subStage: '画面理解中...'
+        },
+        understand: {
+          icon: '🧠',
+          name: '综合编排',
+          desc: '大模型结构化分析，生成论文级提示词',
+          subStage: 'AI 思考中...'
+        },
+        report: {
+          icon: '📝',
+          name: '生成报告',
+          desc: '汇总所有分析结果生成报告',
+          subStage: '报告生成中...'
+        },
+        done: {
+          icon: '🎉',
+          name: '分析完成',
+          desc: '所有任务已完成，正在整理结果',
+          subStage: ''
+        },
+        error: {
+          icon: '❌',
+          name: '出错了',
+          desc: message || '分析失败',
+          subStage: ''
+        },
+      };
+      const tool = toolMap[stage] || { icon: '⚙️', name: stage, desc: message || '处理中...', subStage: '思考中...' };
+      // 如果有消息，用消息更新 subStage
+      if (message && !['done', 'error'].includes(stage)) {
+        tool.subStage = message.length > 30 ? message.substring(0, 30) + '...' : message;
+      }
+      return tool;
+    },
+
+    async loadResult() {
+      try {
+        const res = await fetch(`/api/tasks/${this.taskId}`);
+        const data = await res.json();
+        if (data.result) {
+          this.result = data.result;
+          this.renderedReport = marked.parse(data.result.report_md || '');
+          this.step = 3;
+          // 清除进度中状态，保留结果
+          localStorage.setItem('trea_step', 3);
+          localStorage.setItem('trea_result', JSON.stringify(this.result));
+          localStorage.setItem('trea_rendered_report', this.renderedReport || '');
+          localStorage.removeItem('trea_start_time');
+          history.replaceState(null, '', `?task=${this.taskId}`);
+        }
+      } catch (e) {
+        console.error(e);
+      }
+      if (this.elapsedTimer) clearInterval(this.elapsedTimer);
+    },
+
+    retryAnalysis() {
+      this.analysisError = '';
+      this.progress = 0;
+      this.currentStage = '';
+      this.logs = [];
+      this.currentTool = null;
+      this.startTime = Date.now();
+      this.analyzing = true;
+      this.startElapsedTimer();
+      const params = new URLSearchParams({
+        video_path: this.videoInfo.video_path,
+        quality: this.quality,
+        first_n_seconds: this.firstN,
+      });
+      fetch('/api/analyze?' + params.toString(), { method: 'POST' })
+        .then(r => r.json())
+        .then(data => {
+          this.taskId = data.task_id;
+          this.connectSSE();
+          this.saveState();
+        })
+        .catch(e => {
+          this.analysisError = '启动失败: ' + e.message;
+          this.analyzing = false;
+        });
+    },
+
+    cancelAnalysis() {
+      if (!confirm('确定取消任务？已消耗的额度无法退回。')) return;
+      const doCancel = () => {
+        if (this.sse) { this.sse.close(); this.sse = null; }
+        if (this.elapsedTimer) { clearInterval(this.elapsedTimer); this.elapsedTimer = null; }
+        this.analyzing = false;
+        this.analysisError = '';
+        this.progress = 0;
+        this.currentStage = '';
+        this.logs = [];
+        this.currentTool = null;
+        this.taskId = '';
+        this.videoInfo = null;
+        this.estimates = null;
+        this.step = 1;
+        this.clearState();
+      };
+      if (this.taskId) {
+        fetch('/api/tasks/' + this.taskId, { method: 'DELETE' })
+          .catch(() => {})
+          .finally(doCancel);
+      } else {
+        doCancel();
+      }
+    },
+
+    stageIndex(key) {
+      return this.stageOrder.findIndex(s => s.key === key);
+    },
+
+    get currentStageIdx() {
+      const idx = this.stageIndex(this.currentStage);
+      return idx >= 0 ? idx : 0;
+    },
+
+    get stages() {
+      const stageMap = {
+        preprocess: { label: '视频预处理', icon: '🎬', done: '✅' },
+        scene:      { label: '镜头切分',   icon: '🎞️', done: '✅' },
+        asr:        { label: '语音转写',   icon: '🎤', done: '✅' },
+        music:      { label: '音乐分析',   icon: '🎵', done: '✅' },
+        visual:     { label: '画面理解',   icon: '👁️', done: '✅' },
+        understand: { label: '综合分析',   icon: '🧠', done: '✅' },
+        report:     { label: '生成报告',   icon: '📝', done: '✅' },
+      };
+      return this.stageOrder.map(s => {
+        const m = stageMap[s.key] || { label: s.key, icon: '⚙️', done: '✅' };
+        return { key: s.key, label: m.label, icon: m.icon, doneIcon: m.done };
+      });
+    },
+
+    get filteredHistory() {
+      let list = this.historyList || [];
+      return list;
+    },
+
+    get filteredHistoryCount() {
+      return (this.historyList || []).length;
+    },
+
+    formatHistoryTime(ts) {
+      if (!ts) return '';
+      const now = new Date();
+      const t = new Date(ts);
+      const diffMs = now - t;
+      const diffSec = Math.floor(diffMs / 1000);
+      const diffMin = Math.floor(diffSec / 60);
+      const diffHour = Math.floor(diffMin / 60);
+      const diffDay = Math.floor(diffHour / 24);
+      if (diffSec < 60) return '刚刚';
+      if (diffMin < 60) return diffMin + ' 分钟前';
+      if (diffHour < 24) return diffHour + ' 小时前';
+      if (diffDay < 7) return diffDay + ' 天前';
+      const pad = n => String(n).padStart(2, '0');
+      return t.getFullYear() + '-' + pad(t.getMonth()+1) + '-' + pad(t.getDate()) + ' ' + pad(t.getHours()) + ':' + pad(t.getMinutes());
+    },
+
+    formatDuration(sec) {
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${String(s).padStart(2, '0')}`;
+    },
+
+    copyText(text) {
+      if (!text) return;
+      navigator.clipboard.writeText(text).catch(() => {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      });
+    },
+
+    estimateRemaining() {
+      if (!this.startTime || !this.progress || this.progress === 0) {
+        this.estimatedRemaining = '计算中...';
+        return;
+      }
+      const elapsed = (Date.now() - this.startTime) / 1000;
+      const total = elapsed / this.progress;
+      const remaining = total - elapsed;
+      if (remaining <= 0) {
+        this.estimatedRemaining = '即将完成';
+        return;
+      }
+      const m = Math.floor(remaining / 60);
+      const s = Math.floor(remaining % 60);
+      this.estimatedRemaining = m > 0 ? `${m}分${s}秒` : `${s}秒`;
+    },
+
+    toggleHistory() {
+      this.showHistory = !this.showHistory;
+      if (this.showHistory) {
+        this.loadHistoryList();
+      }
+    },
+
+    closeHistory() {
+      this.showHistory = false;
+      this.selectedIds = [];
+      this.selectAll = false;
+    },
+
+    async loadHistoryList() {
+      try {
+        let url = '/api/history';
+        let params = [];
+        if (this.historyDateFrom) params.push('date_from=' + this.historyDateFrom);
+        if (this.historyDateTo) params.push('date_to=' + this.historyDateTo);
+        if (params.length) url += '?' + params.join('&');
+        const res = await fetch(url);
+        if (res.ok) {
+          this.historyList = await res.json();
+        }
+      } catch(e) { this.historyList = []; }
+    },
+
+    async loadHistory(item) {
+      try {
+        const res = await fetch(`/api/history/${item.id}`);
+        if (res.ok) {
+          const data = await res.json();
+          // 详情接口返回的是历史项 {id, video_name, ..., result: {breakdown, asr, ...}}
+          // 但页面期望 this.result 直接是分析结果 ({breakdown, asr, ...})
+          // 因此取内层 result, 顶层 report_md 复制到内层方便模板使用
+          const analysis = (data && data.result && typeof data.result === 'object')
+            ? data.result
+            : data;
+          if (!analysis.report_md && data.report_md) {
+            analysis.report_md = data.report_md;
+          }
+          this.taskId = item.id;
+          this.result = analysis;
+          this.renderedReport = marked.parse(analysis.report_md || '');
+          this.step = 3;
+          this.showHistory = false;
+          this.currentHistoryId = item.id;
+          this.selectedIds = [];
+          this.saveState();
+        }
+      } catch(e) { console.error(e); }
+    },
+
+    toggleSelectAll() {
+      if (this.selectAll) {
+        this.selectedIds = this.historyList.map(i => i.id);
+      } else {
+        this.selectedIds = [];
+      }
+    },
+
+    startRename(item) {
+      this.renameItem = item;
+      this.renameText = item.video_name || '';
+    },
+
+    async doRename() {
+      if (!this.renameItem || !this.renameText.trim()) return;
+      try {
+        await fetch(`/api/history/${this.renameItem.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ video_name: this.renameText.trim() }),
+        });
+        this.renameItem.video_name = this.renameText.trim();
+        this.renameItem = null;
+      } catch(e) {}
+    },
+
+    askConfirm(opts) {
+      // { title, message, confirmText, cancelText, danger, onConfirm }
+      this.confirmDialog = {
+        show: true,
+        title: opts.title || '确认',
+        message: opts.message || '',
+        confirmText: opts.confirmText || '确定',
+        cancelText: opts.cancelText || '取消',
+        danger: !!opts.danger,
+        onConfirm: opts.onConfirm || null,
+      };
+    },
+
+    async deleteHistory(item) {
+      const name = item.video_name || '该记录';
+      this.askConfirm({
+        title: '删除历史记录',
+        message: `确定删除「${name}」？\n删除后无法恢复。`,
+        confirmText: '删除',
+        cancelText: '取消',
+        danger: true,
+        onConfirm: async () => {
+          try {
+            const res = await fetch(`/api/history/${item.id}`, { method: 'DELETE' });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            this.loadHistoryList();
+            // 如果删除的是当前打开的报告, 回到主界面
+            if (this.currentHistoryId === item.id) {
+              this.currentHistoryId = null;
+              this.result = null;
+              this.renderedReport = '';
+              this.step = 1;
+            }
+          } catch (e) {
+            this.toast && this.toast('删除失败: ' + e.message, 'error');
+            alert('删除失败: ' + e.message);
+          }
+        },
+      });
+    },
+
+    async batchDeleteSelected() {
+      if (!this.selectedIds.length) return;
+      const n = this.selectedIds.length;
+      this.askConfirm({
+        title: '批量删除',
+        message: `确定删除选中的 ${n} 条记录？\n删除后无法恢复。`,
+        confirmText: '删除',
+        cancelText: '取消',
+        danger: true,
+        onConfirm: async () => {
+          try {
+            const res = await fetch('/api/history/batch-delete', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ ids: this.selectedIds }),
+            });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            this.selectedIds = [];
+            this.selectAll = false;
+            this.loadHistoryList();
+          } catch (e) {
+            alert('删除失败: ' + e.message);
+          }
+        },
+      });
+    },
+
+    downloadReport(format) {
+      const reportId = this.taskId || this.currentHistoryId;
+      if (!reportId) return;
+      fetch(`/api/report/${reportId}?format=${format}`)
+        .then(r => {
+          if (!r.ok) throw new Error('下载失败');
+          return r.blob();
+        })
+        .then(blob => {
+          const ext = format === 'docx' ? 'docx' : format === 'json' ? 'json' : format === 'txt' ? 'txt' : 'md';
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `video_report.${ext}`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        })
+        .catch(() => {});
+    },
+
+    resetApp() {
+      this.step = 1;
+      this.videoInfo = null;
+      this.result = {};
+      this.progress = 0;
+      this.logs = [];
+      this.estimatedRemaining = '计算中...';
+      this.currentHistoryId = null;
+      history.replaceState(null, '', '/');
+    },
+  };
+}
+</script>
+</body>
+</html>

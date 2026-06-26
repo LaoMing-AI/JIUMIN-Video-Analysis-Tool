@@ -1,0 +1,27 @@
+# 核心依赖
+python-dotenv>=1.0.0
+requests>=2.31.0
+Pillow>=10.0.0
+numpy>=1.24.0
+
+# 视频处理
+scenedetect>=0.6.4
+opencv-python>=4.8.0
+
+# 音频分析
+librosa>=0.10.0
+soundfile>=0.12.0
+
+# Web UI
+fastapi>=0.110.0
+uvicorn>=0.27.0
+python-multipart>=0.0.9
+jinja2>=3.1.0
+
+# ===== 可选依赖 (按需安装) =====
+# 云端模式需要: openai SDK
+openai>=1.30.0
+
+# 本地低算力模式需要:
+# faster-whisper>=1.0.0   # 内存 ~500MB
+# easyocr>=1.7.0          # 内存 ~300MB,首次运行下载模型

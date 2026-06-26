@@ -1,0 +1,147 @@
+{
+  "name": "jiumin_video_breakdown",
+  "version": "1.0.0",
+  "description": "JIUMIN video breakdown analysis tool — full pipeline: scene detection, ASR, visual description, OCR, BGM analysis, LLM synthesis, prompt generation.",
+  "executable": "python cli.py",
+  "working_dir": "D:\\JIUMIN-Video Analysis Tool",
+
+  "parameters": {
+    "video": {
+      "name": "VIDEO_PATH",
+      "positional": true,
+      "required": true,
+      "type": "string",
+      "description": "Absolute or relative path to the video file.",
+      "examples": ["D:\\videos\\my_video.mp4", "C:\\Users\\me\\Desktop\\demo.mov"]
+    },
+    "quality": {
+      "name": "--quality",
+      "required": false,
+      "type": "string",
+      "enum": ["economy", "standard", "quality"],
+      "default": "standard",
+      "description": "Analysis depth and model tier. Higher = more frames, better models, higher cost.",
+      "details": {
+        "economy":  { "vl_model": "qwen-vl-flash",   "llm_model": "qwen-flash",    "frames_per_shot": "2-3", "cost_per_10min": "~0.5 yuan" },
+        "standard": { "vl_model": "qwen3-vl-plus",    "llm_model": "qwen-plus",     "frames_per_shot": "2-3", "cost_per_10min": "~2 yuan" },
+        "quality":  { "vl_model": "qwen3-vl-max",     "llm_model": "qwen3-7-max",   "frames_per_shot": "3-4", "cost_per_10min": "~8 yuan" }
+      }
+    },
+    "first_n": {
+      "name": "--first-n",
+      "required": false,
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 3600,
+      "description": "Analyze only the first N seconds of the video. 0 means full duration. Useful for preview / cost control. Max 3600 (1 hour).",
+      "examples": [15, 30, 60, 120]
+    },
+    "format": {
+      "name": "--format",
+      "required": false,
+      "type": "string",
+      "enum": ["md", "json"],
+      "default": "md",
+      "description": "Output format. md = full markdown report (human-readable). json = raw structured data (for downstream processing)."
+    },
+    "output": {
+      "name": "--output",
+      "required": false,
+      "type": "string",
+      "default": "{video_name}.{md|json} (same directory as video)",
+      "description": "Custom output file path. If not specified, defaults to the video directory with the same base name and format extension."
+    },
+    "no_cache": {
+      "name": "--no-cache",
+      "required": false,
+      "type": "boolean",
+      "default": false,
+      "description": "Skip cached results and force a full re-analysis. Normally, re-analyzing the same video with the same params returns cached data instantly."
+    },
+    "settings": {
+      "name": "--settings",
+      "required": false,
+      "type": "string",
+      "default": "data/settings.json",
+      "description": "Path to a custom settings.json file containing API keys and model preferences."
+    }
+  },
+
+  "prerequisites": {
+    "python": ">=3.11",
+    "dependencies": "pip install -r requirements.txt (or run install.bat)",
+    "ffmpeg": "ffmpeg_bin/ffmpeg.exe and ffprobe.exe (bundled in ffmpeg_bin/)",
+    "api_key": {
+      "name": "DASHSCOPE_API_KEY",
+      "source": "data/settings.json (field: dashscope_api_key)",
+      "provider": "Alibaba Cloud Bailian (通义千问)",
+      "registration_url": "https://dashscope.console.aliyun.com/"
+    }
+  },
+
+  "agent_invocation": {
+    "minimal": "python cli.py \"{VIDEO_PATH}\"",
+    "full_example": "python cli.py \"D:\\videos\\demo.mp4\" --quality quality --first-n 30 --format json --output \"D:\\reports\\demo_analysis.json\"",
+    "template": "python cli.py \"{VIDEO_PATH}\" --quality {economy|standard|quality} --first-n {SECONDS} --format {md|json|txt|docx} [--output {PATH}] [--no-cache]"
+  },
+
+  "asking_user": {
+    "description": "When an agent invokes this tool, it should ask the user the following questions before proceeding:",
+    "questions": [
+      {
+        "id": "video_path",
+        "question": "Which video would you like to analyze? (provide the full file path)",
+        "type": "file_path",
+        "required": true
+      },
+      {
+        "id": "quality",
+        "question": "What analysis quality would you like?",
+        "type": "choice",
+        "choices": [
+          { "value": "economy",  "label": "Economy",    "hint": "Fast & cheap — good for preview. ~0.5 yuan / 10min" },
+          { "value": "standard", "label": "Standard (Recommended)", "hint": "Best balance. ~2 yuan / 10min" },
+          { "value": "quality",  "label": "Quality",    "hint": "Deepest analysis — uses strongest models. ~8 yuan / 10min" }
+        ],
+        "default": "standard"
+      },
+      {
+        "id": "first_n",
+        "question": "Analyze the full video or only the first N seconds? (enter number of seconds, or 0 for full)",
+        "type": "number",
+        "default": 0,
+        "min": 0,
+        "hint": "Shorter = faster & cheaper. 30-60 seconds is usually enough for a good hook + section analysis."
+      },
+      {
+        "id": "format",
+        "question": "Output format?",
+        "type": "choice",
+        "choices": [
+          { "value": "md",   "label": "Markdown (.md) — Recommended", "hint": "Human-readable, 四合一 — 与 web 下载一致" },
+          { "value": "json", "label": "JSON (.json)",                  "hint": "Structured data — for programmatic use" },
+          { "value": "txt",  "label": "Plain text (.txt)",             "hint": "四合一纯文本 (保留结构, 去掉格式)" },
+          { "value": "docx", "label": "Word (.docx)",                  "hint": "四合一 Word 文档, 可直接打印/编辑" }
+        ],
+        "default": "md"
+      }
+    ]
+  },
+
+  "outputs": {
+    "modules": [
+      "1. 📊 结构分析 (钩子评分 / 分镜概览 / BGM / 视频类型 / 平台推荐)",
+      "2. 📝 文案提取 (音频转录 / 逐镜头旁白 / 画面文字 OCR)",
+      "3. 🎬 可复刻提示词 (Master Prompt 全片版 / 分镜提示词 / 一句话标签)",
+      "4. 📈 质量评估 (综合得分 / 维度评价 / 全局风格)"
+    ],
+    "naming": "默认输出文件名: {video_name}_report.{md|json|txt|docx} — 与 web 端 下载报告 按钮完全一致",
+    "sidecar": "A .prompt.md file is always generated alongside the report, containing the master AI prompt for replicating the video style."
+  },
+
+  "exit_codes": {
+    "0": "Success — report written to output path.",
+    "1": "Error — check stderr for details (missing API key, invalid video, analysis failure)."
+  }
+}
