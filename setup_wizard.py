@@ -161,6 +161,25 @@ def run_interactive():
     existing["dashscope_api_key"] = key
     ok("阿里云百炼 API Key 已保存")
 
+    # ── 1b. Workspace Key 需配置专属 Base URL ──
+    if key.startswith("sk-ws-"):
+        warn("检测到 Workspace 专属 Key（sk-ws-开头）")
+        info("Workspace Key 必须搭配专属端点，否则会 404。")
+        print(f"   {C.DIM}请到百炼控制台 → 业务空间 → 复制 openAiCompatible 地址{C.RESET}")
+        print(f"   {C.DIM}格式示例: https://ws-xxx.cn-beijing.maas.aliyuncs.com/compatible-mode/v1{C.RESET}")
+        workspace_url = prompt(
+            "openAiCompatible 地址（兼容模式 Base URL）",
+            default=existing.get("dashscope_base_url",
+                "https://dashscope.aliyuncs.com/compatible-mode/v1"),
+        )
+        if workspace_url and "/compatible-mode" not in workspace_url:
+            warn("URL 不以 /compatible-mode/v1 结尾，可能导致 404")
+            if choose("继续使用此URL?", [("yes", "是"), ("no", "取消")], default="no") == "no":
+                workspace_url = ""
+        if workspace_url:
+            existing["dashscope_base_url"] = workspace_url
+            ok(f"Base URL 已设置: {workspace_url}")
+
     # ── 2. OpenAI Key (可选) ──
     head("[2/4] OpenAI API Key  (可选, 作为备选)")
     print(f"   {C.DIM}留空跳过. 填了之后可在设置里切换.{C.RESET}")

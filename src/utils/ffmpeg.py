@@ -45,7 +45,7 @@ def which_ffmpeg() -> str:
     raise EnvironmentError(
         "未找到 ffmpeg。\n"
         "解决方法 (任选其一):\n"
-        "  1) 重新运行 install.bat / install.sh (会自动从 BtbN 下载到 ffmpeg_bin/)\n"
+        "  1) 重新运行 install-win.bat (Windows) / install-shell.sh (Mac/Linux) (会自动从 BtbN 下载到 ffmpeg_bin/)\n"
         "  2) 手动安装并加入 PATH: https://ffmpeg.org/download.html\n"
         "     Windows:  winget install Gyan.FFmpeg    OR    choco install ffmpeg\n"
         "     macOS:    brew install ffmpeg\n"

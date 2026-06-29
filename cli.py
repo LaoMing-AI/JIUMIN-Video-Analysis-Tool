@@ -327,7 +327,7 @@ def main():
         from src.pipeline.orchestrator import analyze_video
         from src.utils.report_combiner import render_report
     except ImportError as e:
-        log.error(event="import", message=f"failed: {e}", hint="run install.bat first")
+        log.error(event="import", message=f"failed: {e}", hint="run install-win.bat (Windows) or install-shell.sh (Mac/Linux) first")
         sys.exit(1)
 
     reporter = CliReporter(log)

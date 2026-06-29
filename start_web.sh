@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")"
 
 if [ ! -d ".venv" ]; then
-    echo "❌ 未找到 .venv, 请先运行: bash install.sh"
+    echo "❌ 未找到 .venv, 请先运行: bash install-shell.sh"
     exit 1
 fi
 

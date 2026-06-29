@@ -1,4 +1,5 @@
 @echo off
+setlocal enabledelayedexpansion
 REM ============================================================
 REM   JIUMIN-Video Analysis Tool - Start Web UI
 REM   ASCII-only for maximum CMD compatibility.
@@ -15,7 +16,7 @@ call .venv\Scripts\activate.bat >NUL 2>NUL
 goto LBL_VENV_OK
 
 :LBL_NO_VENV
-echo   [ERROR] .venv not found. Please run install.bat first.
+echo   [ERROR] .venv not found. Please run install-win.bat first.
 pause
 exit /b 1
 
@@ -50,7 +51,7 @@ echo   OK (system PATH)
 goto LBL_FFMPEG_OK
 
 :LBL_NO_FFMPEG
-echo   [ERROR] ffmpeg download failed. Please run install.bat or place
+echo   [ERROR] ffmpeg download failed. Please run install-win.bat or place
 echo   ffmpeg.exe manually in ffmpeg_bin\
 
 :LBL_FFMPEG_OK

@@ -139,6 +139,15 @@ def validate_settings(settings: Dict[str, Any]) -> Dict[str, Any]:
     errors = []
     if not settings.get("dashscope_api_key"):
         errors.append("请配置通义千问 API Key (阿里云百炼)")
+    # workspace key 必须搭配专属 base_url
+    key = settings.get("dashscope_api_key", "")
+    base_url = settings.get("dashscope_base_url", "")
+    if key.startswith("sk-ws-") and base_url == "https://dashscope.aliyuncs.com/compatible-mode/v1":
+        errors.append("Workspace Key（sk-ws-开头）请修改 Base URL 为专属端点，否则会 404。"
+                      "格式: https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1")
+    # base_url 必须以 /compatible-mode/v1 结尾（OpenAI SDK 需要）
+    if base_url and "/compatible-mode/v1" not in base_url:
+        errors.append("Base URL 应以 /compatible-mode/v1 结尾，你填的可能是 DashScope 原生 API 地址（/api/v1），请改为兼容模式地址")
     asr_mode = settings.get("asr_mode", "aliyun")
     if asr_mode not in ("aliyun", "local"):
         errors.append("asr_mode 必须是 aliyun 或 local")

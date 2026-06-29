@@ -3,7 +3,7 @@
 Source: BtbN/ffmpeg-builds (GPL static builds, GitHub Releases).
 The releases/latest alias URL always resolves to the current build.
 
-This script is invoked by install.bat / install.sh when ffmpeg is not
+This script is invoked by install-win.bat / install-shell.sh when ffmpeg is not
 already present in either ./ffmpeg_bin/ or system PATH.
 """
 from __future__ import annotations

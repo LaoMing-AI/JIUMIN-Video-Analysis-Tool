@@ -4,8 +4,8 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>JIUMIN · 提示词复刻拆解</title>
-<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script defer src="/static/alpine.min.js"></script>
+<script src="/static/marked.min.js"></script>
 <style>
   :root {
     --brand-purple: oklch(0.74 0.17 3);
@@ -1170,9 +1170,9 @@
           <input type="text" class="form-input" x-model="settingsForm.dashscope_base_url"
                  placeholder="https://dashscope.aliyuncs.com/compatible-mode/v1" />
           <div class="form-hint">
-            默认使用公共地址；如需指定地域/业务空间，填写形如
-            <code style="background: var(--card-2); padding: 1px 4px; border-radius: 3px;">https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1</code>
-            （各地域 API Key 不同，请勿混用）。
+            默认使用公共地址。如果你在百炼控制台创建了业务空间（Workspace），
+            请在控制台复制 <b>openAiCompatible</b> 地址粘贴到这里（以 <code>/compatible-mode/v1</code> 结尾）。
+            示例: <code style="background: var(--card-2); padding: 1px 4px; border-radius: 3px;">https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1</code>
           </div>
         </div>
 
@@ -1348,10 +1348,9 @@
 
         <div style="margin-top: 20px; padding: 16px; background: var(--card-2); border-radius: 8px;">
           <div style="font-weight: 500; font-size: 14px; margin-bottom: 8px;">数据位置</div>
-          <div style="font-size: 12px; color: var(--muted); font-family: monospace;"
-               x-text="settings.settings_path || 'data/settings.json'">data/settings.json</div>
-          <div style="font-size: 12px; color: var(--muted); margin-top: 6px;">
-            所有配置保存在本地，不会上传到任何服务器</div>
+          <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">项目根目录: <code x-text="settings.project_root || '（自动检测）'" style="font-size: 11px;"></code></div>
+          <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">数据目录: <code x-text="settings.data_dir || 'data/'" style="font-size: 11px;"></code></div>
+          <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">输出目录: <code x-text="settings.output_dir || 'outputs/'" style="font-size: 11px;"></code></div>
         </div>
       </div>
 
@@ -1363,10 +1362,11 @@
               x-text="saveSettingsError"></span>
       </div>
       <div style="display: flex; gap: 8px;">
+        <button class="btn" @click="resetSettings" :disabled="savingSettings" style="color: var(--muted);">恢复默认</button>
         <button class="btn" @click="closeSettings">取消</button>
         <button class="btn btn-primary" @click="saveSettings" :disabled="savingSettings">
-          <span x-show="savingSettings" class="spinner" style="margin-right: 6px;"></span>
-          <span x-text="savingSettings ? '保存中...' : '保存'">保存</span>
+          <span x-show="savingSettings === true" class="spinner" style="margin-right: 6px;"></span>
+          <span x-text="savingSettings === 'saved' ? '✓ 已保存' : (savingSettings ? '保存中...' : '保存')">保存</span>
         </button>
       </div>
     </div>
@@ -1709,15 +1709,38 @@ function app() {
         }
         this.settings = data;
         this.hasCloudKeys = data.has_cloud_keys || false;
-        // 标记用户已成功保存过设置 (用于首启动判断)
         localStorage.setItem('trea_settings_done', '1');
-        // 显示警告（如未配置 API Key），但不阻止保存
         if (data.warnings && data.warnings.length) {
           this.saveSettingsError = '⚠️ ' + data.warnings.join('；');
+          // 有警告时延迟关闭，让用户看到警告
+          setTimeout(() => { this.showSettings = false; }, 1500);
+        } else {
+          // 保存成功 — 短暂显示成功状态再关闭
+          this.savingSettings = 'saved';
+          setTimeout(() => {
+            this.showSettings = false;
+            this.savingSettings = false;
+          }, 600);
         }
-        this.showSettings = false;
       } catch (e) {
         this.saveSettingsError = '保存失败: ' + e.message;
+        this.savingSettings = false;
+      }
+    },
+
+    async resetSettings() {
+      if (!confirm('确定要恢复所有设置为默认值吗？此操作不可撤销。')) return;
+      this.savingSettings = true;
+      try {
+        const res = await fetch('/api/settings/reset', { method: 'POST' });
+        const data = await res.json();
+        this.settings = data;
+        this.settingsForm = { ...data };
+        this.hasCloudKeys = data.has_cloud_keys || false;
+        this.apiTestResult = null;
+        this.saveSettingsError = '';
+      } catch (e) {
+        this.saveSettingsError = '恢复默认失败: ' + e.message;
       } finally {
         this.savingSettings = false;
       }

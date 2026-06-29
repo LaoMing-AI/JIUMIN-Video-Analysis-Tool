@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # JIUMIN 视频拆解工具 — Mac / Linux 安装脚本
-# 等价于 install.bat, 在 macOS / Linux 上跑.
+# 等价于 install-win.bat, 在 macOS / Linux 上跑.
 #
-# 用法:    bash install.sh
+# 用法:    bash install-shell.sh
 #          bash install.sh --with-mcp   # 顺带装 MCP server 依赖
 #
 set -e
@@ -84,21 +84,25 @@ echo " ✅ 安装完成!"
 echo "========================================"
 echo
 echo "下一步:"
-echo "  1. 填 API Key:"
-echo "       bash setup_wizard.sh   (交互向导)"
-echo "       # 或手动:"
-echo "       cp .env.example .env"
-echo "       nano .env               # 编辑 DASHSCOPE_API_KEY"
+echo "  [1] 启动 Web UI (推荐)"
+echo "  [2] 命令行模式"
+echo "  [3] 退出"
 echo
-echo "  2a. 启动 Web UI:"
-echo "       bash start_web.sh"
-echo "       # 浏览器打开 http://127.0.0.1:8765"
-echo
-echo "  2b. 直接命令行调用:"
-echo "       source .venv/bin/activate"
-echo "       python cli.py /path/to/video.mp4"
-echo
-echo "  2c. Claude Desktop 用户:"
-echo "       python mcp_server.py    # MCP 协议"
-echo
-echo "详细文档: README.md"
+read -p "请选择 [1/2/3]: " choice
+case "$choice" in
+  1)
+    echo "正在启动 Web UI..."
+    bash start_web.sh
+    ;;
+  2)
+    echo
+    echo "命令行用法:"
+    echo "  source .venv/bin/activate"
+    echo "  python cli.py /path/to/video.mp4"
+    echo "  (如需配置: python setup_wizard.py)"
+    echo
+    ;;
+  *)
+    echo "退出。详细文档: README.md"
+    ;;
+esac

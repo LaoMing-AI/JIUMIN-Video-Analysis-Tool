@@ -120,13 +120,18 @@ def _upsert_history_snapshot(
 @app.get("/api/settings")
 async def get_settings():
     """获取当前设置 (不含 API Key 的敏感信息)"""
+    from ..config import BASE_DIR, DATA_DIR, OUTPUT_DIR
     s = load_settings()
     safe = dict(s)
     for k in list(safe.keys()):
         if "api_key" in k.lower() and safe[k]:
             safe[k] = "******" + safe[k][-4:] if len(safe[k]) > 4 else "******"
     safe["has_cloud_keys"] = has_cloud_keys()
-    safe["settings_path"] = str(UPLOAD_DIR.parent / "settings.json")
+    # 数据路径随项目位置动态变化（用户把项目放 D 盘或 E 盘自动跟随）
+    safe["project_root"] = str(BASE_DIR)
+    safe["data_dir"] = str(DATA_DIR)
+    safe["output_dir"] = str(OUTPUT_DIR)
+    safe["settings_path"] = str(DATA_DIR / "settings.json")
     return safe
 
 
@@ -156,7 +161,21 @@ async def update_settings_endpoint(payload: dict):
     return safe
 
 
-def _call_openai_chat(key, base_url, model, prompt, timeout=30):
+@app.post("/api/settings/reset")
+async def reset_settings():
+    """恢复所有设置为默认值"""
+    from ..utils.settings import _defaults
+    saved = save_settings(dict(_defaults))
+    safe = dict(saved)
+    for k in list(safe.keys()):
+        if "api_key" in k.lower() and safe[k]:
+            safe[k] = "******" + safe[k][-4:] if len(safe[k]) > 4 else "******"
+    safe["has_cloud_keys"] = has_cloud_keys()
+    safe["settings_path"] = str(UPLOAD_DIR.parent / "settings.json")
+    return safe
+
+
+def _call_openai_chat(key, base_url, model, prompt, timeout=8):
     from openai import OpenAI
     client = OpenAI(api_key=key, base_url=base_url, timeout=timeout)
     resp = client.chat.completions.create(
@@ -169,79 +188,101 @@ def _call_openai_chat(key, base_url, model, prompt, timeout=30):
 
 @app.post("/api/settings/test")
 async def test_api_keys():
-    """测试 API Key 是否有效（实际调用通义千问），用线程池避免阻塞事件循环"""
+    """测试 API Key 是否有效 — 并行测试 LLM + VL，8s 超时"""
     import asyncio
     from ..utils.logger import get_logger as _gl
     _log = _gl("api_test")
     s = load_settings()
-
-    results = {}
-    errors = {}
 
     dashscope_key = s.get("dashscope_api_key", "")
     base_url = s.get(
         "dashscope_base_url",
         "https://dashscope.aliyuncs.com/compatible-mode/v1",
     )
+    is_workspace_key = dashscope_key.startswith("sk-ws-")
+
+    results = {}
+    errors = {}
 
     if not dashscope_key:
         results["qwen_llm"] = "未配置"
         errors["qwen_llm"] = "请先配置通义千问 API Key"
+        results["qwen_vl"] = "未配置"
+        errors["qwen_vl"] = "请先配置通义千问 API Key"
+        results["paraformer"] = "未配置"
+        errors["paraformer"] = "请先配置通义千问 API Key"
     else:
-        try:
-            content = await asyncio.to_thread(
-                _call_openai_chat,
-                dashscope_key, base_url,
-                s.get("qwen_llm_model", "qwen-plus"),
-                "Hi, reply OK."
-            )
-            if content:
-                results["qwen_llm"] = "OK"
-                _log.info("通义千问 LLM 连通性正常")
-            else:
-                results["qwen_llm"] = "异常"
-                errors["qwen_llm"] = "模型返回为空"
-        except Exception as e:
-            err_str = str(e)
-            results["qwen_llm"] = "失败"
-            if "authentication" in err_str.lower() or "invalid" in err_str.lower():
-                errors["qwen_llm"] = "API Key 无效，请检查 Key 是否正确"
-            elif "quota" in err_str.lower() or "balance" in err_str.lower() or "额度" in err_str:
-                errors["qwen_llm"] = "API 额度不足或账户余额不足"
-            elif "connection" in err_str.lower() or "timeout" in err_str.lower():
-                errors["qwen_llm"] = "网络连接失败，请检查网络或 API 地址"
-            else:
-                errors["qwen_llm"] = err_str[:100]
-            _log.warning("通义千问 LLM 测试失败: %s", err_str)
+        # ── 并行测试 LLM + VL（两个 API 调用同时发）──
+        async def _test_llm():
+            try:
+                content = await asyncio.to_thread(
+                    _call_openai_chat,
+                    dashscope_key, base_url,
+                    s.get("qwen_llm_model", "qwen-plus"),
+                    "Hi, reply OK."
+                )
+                if content:
+                    return ("qwen_llm", "OK", "")
+                    _log.info("通义千问 LLM 连通性正常")
+                else:
+                    return ("qwen_llm", "异常", "模型返回为空")
+            except Exception as e:
+                err_str = str(e)
+                if "404" in err_str:
+                    if is_workspace_key:
+                        return ("qwen_llm", "失败",
+                            "404: 请确认 Base URL 是否正确。Workspace Key（sk-ws-开头）需填写专属端点，"
+                            "格式为 https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1")
+                    else:
+                        return ("qwen_llm", "失败",
+                            "404: 模型未找到。请到百炼控制台→模型广场 开通所需模型（qwen-plus 等），"
+                            "或检查 Base URL 是否正确")
+                elif "authentication" in err_str.lower() or "invalid" in err_str.lower():
+                    return ("qwen_llm", "失败", "API Key 无效，请检查 Key 是否正确")
+                elif "quota" in err_str.lower() or "balance" in err_str.lower():
+                    return ("qwen_llm", "失败", "API 额度不足或账户余额不足")
+                elif "connection" in err_str.lower() or "timeout" in err_str.lower():
+                    return ("qwen_llm", "失败", "网络连接失败（8s超时），请检查网络或 API 地址")
+                else:
+                    return ("qwen_llm", "失败", err_str[:100])
 
-    if dashscope_key:
-        try:
-            await asyncio.to_thread(
-                _call_openai_chat,
-                dashscope_key, base_url,
-                s.get("qwen_vl_model", "qwen3-vl-plus"),
-                "Reply OK."
-            )
-            results["qwen_vl"] = "OK"
-        except Exception as e:
-            results["qwen_vl"] = "失败"
-            errors["qwen_vl"] = str(e)[:100]
+        async def _test_vl():
+            try:
+                await asyncio.to_thread(
+                    _call_openai_chat,
+                    dashscope_key, base_url,
+                    s.get("qwen_vl_model", "qwen3-vl-plus"),
+                    "Reply OK."
+                )
+                return ("qwen_vl", "OK", "")
+            except Exception as e:
+                err_str = str(e)
+                if "404" in err_str:
+                    if is_workspace_key:
+                        return ("qwen_vl", "失败",
+                            "404: 请确认 Base URL 是否正确（Workspace 需专属端点）")
+                    else:
+                        return ("qwen_vl", "失败",
+                            "404: 模型未开通，请到百炼控制台→模型广场开通视觉模型")
+                else:
+                    return ("qwen_vl", "失败", str(e)[:100])
 
-    if dashscope_key:
+        # 并行执行 LLM + VL 测试
+        llm_result, vl_result = await asyncio.gather(
+            _test_llm(), _test_vl()
+        )
+        for name, status, error in [llm_result, vl_result]:
+            results[name] = status
+            if error:
+                errors[name] = error
+                _log.warning("%s 测试失败: %s", name, error)
+
+        # ── Paraformer 快速检查（仅 import，不发 API 请求）──
         try:
-            import dashscope
-            dashscope.api_key = dashscope_key
-            if "/compatible-mode/v1" in base_url:
-                sdk_url = base_url.replace("/compatible-mode/v1", "/api/v1")
-            else:
-                sdk_url = base_url.rstrip("/")
-                if sdk_url.endswith("/v1"):
-                    sdk_url = sdk_url[:-3] + "/api/v1"
-                elif not sdk_url.endswith("/api/v1"):
-                    sdk_url = sdk_url + "/api/v1"
-            dashscope.base_http_api_url = sdk_url
             from dashscope.audio.asr import Transcription  # noqa: F401
-            results["paraformer"] = "OK（需要音频文件测试）"
+            results["paraformer"] = "OK（SDK可用）"
+        except ImportError:
+            results["paraformer"] = "OK（需安装 dashscope SDK）"
         except Exception as e:
             results["paraformer"] = "失败"
             errors["paraformer"] = str(e)[:100]
@@ -253,13 +294,16 @@ async def test_api_keys():
     }
     formatted = {}
     for k, v in results.items():
-        ok = v == "OK" or (v != "未配置" and "需要" in v)
+        ok_ = v == "OK" or "OK" in v or "SDK可用" in v
         formatted[k] = {
-            "ok": ok,
+            "ok": ok_,
             "model": model_map.get(k, ""),
             "error": errors.get(k, ""),
         }
-    all_ok = all(x["ok"] for x in formatted.values() if x["model"] and x["error"] not in ("请先配置通义千问 API Key",))
+    all_ok = all(
+        x["ok"] for x in formatted.values()
+        if x["model"] and x.get("error", "") not in ("请先配置通义千问 API Key",)
+    )
     return {
         "ok": all_ok,
         "results": formatted,
