@@ -21,42 +21,37 @@
 
 ---
 
-## 🚀 安装方式（4 种，按需选择）
+## 🚀 安装方式（3 种，按需选择）
 
-### ✅ 方式 A：Agent 开发者（有 Python 环境）— 最快
+### ✅ 方式 A：一键安装（推荐，AI 可直接执行）
+
+**Windows** — 双击 `install-win.bat`（或在终端运行它）
+**macOS / Linux** — 终端运行：
+```bash
+chmod +x install-shell.sh start_web.sh
+bash install-shell.sh
+```
+
+脚本会自动完成：检测 Python → 下载 ffmpeg → 创建虚拟环境 → 安装依赖。安装完成后**按键选择**即可启动 Web UI 或进入命令行模式。
+
+> 如果你在使用 AI 助手（Claude、GPT 等），直接告诉它："运行 install-win.bat 并启动 Web UI"，AI 会读这份文档自动执行。
+
+### ✅ 方式 B：手动分步安装（想了解每一步）
 
 ```bash
-git clone <repo-url>
-cd "JIUMIN-Video Analysis Tool"
+git clone https://github.com/LaoMing-AI/JIUMIN-Video-Analysis-Tool.git
+cd JIUMIN-Video-Analysis-Tool
 python -m venv .venv
 .venv\Scripts\activate           # Windows
 source .venv/bin/activate        # macOS / Linux
 pip install -r requirements.txt
-python setup_wizard.py           # 填 API Key
-python cli.py your_video.mp4
+python setup_wizard.py           # 交互式填 API Key
+python serve.py                  # 启动 Web UI → http://127.0.0.1:8765
 ```
 
-### ✅ 方式 B：普通 Windows 用户（双击安装）
+> ffmpeg 不在仓库里（单文件 >100MB），install 脚本会自动下载到 `ffmpeg_bin/`。手动安装需自行安装 ffmpeg 并加入 PATH。
 
-1. 解压 ZIP
-2. 双击 `install-win.bat`（自动创建 venv + 装依赖 + 自动从 BtbN 下载 ffmpeg + 启动配置向导，完成后按 1 即可启动 Web UI）
-3. 按提示填 API Key
-4. 双击 `start_web.bat`，浏览器自动打开 `http://127.0.0.1:8765`
-
-> `install-win.bat` 内置自检：Python / ffmpeg / venv / 依赖 / API Key 全部检查后才启动。安装完成后可按键选择直接启动 Web UI。
-> ffmpeg 不在仓库里（单文件 100 MB 限制），第一次运行 install 脚本时会从 [BtbN/ffmpeg-builds](https://github.com/BtbN/ffmpeg-builds/releases/latest) 自动下载到 `ffmpeg_bin/`（~80 MB）
-
-### ✅ 方式 C：Mac / Linux 用户
-
-```bash
-chmod +x install-shell.sh start_web.sh
-bash install-shell.sh --with-mcp
-bash start_web.sh
-```
-
-> 同上，macOS / Linux 也会自动从 BtbN 下载对应平台的 ffmpeg 二进制
-
-### ✅ 方式 D：Claude Desktop 用户（MCP 插件）
+### ✅ 方式 C：Claude Desktop 用户（MCP 插件）
 
 ```bash
 pip install "mcp[cli]>=1.0.0"
